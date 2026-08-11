@@ -1,0 +1,12 @@
+const dotenv = require('dotenv');
+const path = require('path');
+
+// Load environment variables from .env file
+dotenv.config({ path: path.join(__dirname, '../../.env') });
+
+module.exports = {
+  port: process.env.PORT || 5000,
+  mongoUri: process.env.MONGO_URI || 'mongodb://localhost:27017/multi_tenant_clinic',
+  jwtSecret: process.env.JWT_SECRET || 'fallback_secret_key',
+  env: process.env.NODE_ENV || 'development'
+};
