@@ -5366,20 +5366,29 @@ export default function App() {
                           ))}
                         </select>
                       </div>
-                      <div className="form-group">
-                        <label className="form-label">Branch Office</label>
-                        <select 
-                          className="form-select" 
-                          value={newApptBranch} 
-                          onChange={(e) => setNewApptBranch(e.target.value)}
-                          required
-                        >
-                          <option value="">-- Select Branch --</option>
-                          {branches.map(b => (
-                            <option key={b._id} value={b._id}>{b.name}</option>
-                          ))}
-                        </select>
-                      </div>
+                      {['SUPER_ADMIN', 'CLINIC_ADMIN'].includes(user.role) ? (
+                        <div className="form-group">
+                          <label className="form-label">Branch Office</label>
+                          <select 
+                            className="form-select" 
+                            value={newApptBranch} 
+                            onChange={(e) => setNewApptBranch(e.target.value)}
+                            required
+                          >
+                            <option value="">-- Select Branch --</option>
+                            {branches.map(b => (
+                              <option key={b._id} value={b._id}>{b.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : (
+                        <div className="form-group">
+                          <label className="form-label">Branch Office (Auto-assigned)</label>
+                          <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                            {user.branch ? user.branch.name || user.branch : 'Your assigned branch'}
+                          </div>
+                        </div>
+                      )}
                       <div className="form-group">
                         <label className="form-label">Date & Time</label>
                         <input 

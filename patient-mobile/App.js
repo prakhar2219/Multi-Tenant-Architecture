@@ -9,7 +9,8 @@ import {
   ActivityIndicator, 
   Alert,
   StatusBar,
-  SafeAreaView
+  SafeAreaView,
+  RefreshControl
 } from 'react-native';
 
 const API_URL = 'http://127.0.0.1:5000/api/v1';
@@ -49,6 +50,7 @@ export default function App() {
   const [isBooking, setIsBooking] = useState(false);
   const [reRequestingRequestId, setReRequestingRequestId] = useState(null);
   const [apptSubTab, setApptSubTab] = useState('scheduled');
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     if (token && user) {
@@ -132,6 +134,12 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchDashboardData();
+    setRefreshing(false);
   };
 
   const handleSelectTherapist = async (therapistId) => {
@@ -293,7 +301,17 @@ export default function App() {
       </View>
 
       {/* Main Content Area */}
-      <ScrollView style={styles.content}>
+      <ScrollView 
+        style={styles.content}
+        refreshControl={
+          <RefreshControl 
+            refreshing={refreshing} 
+            onRefresh={onRefresh} 
+            tintedColor="#6366F1" 
+            colors={["#6366F1"]} 
+          />
+        }
+      >
         
         {/* VIEW: HOME */}
         {activeTab === 'home' && (

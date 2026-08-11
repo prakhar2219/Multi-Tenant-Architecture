@@ -105,7 +105,12 @@ exports.createAppointment = async (req, res, next) => {
       notes
     });
 
-    res.status(201).json({ success: true, data: appointment });
+    const populated = await Appointment.findById(appointment._id)
+      .populate('patient', 'name email phone')
+      .populate('therapist', 'name role')
+      .populate('branch', 'name');
+
+    res.status(201).json({ success: true, data: populated });
   } catch (err) {
     next(err);
   }
@@ -149,7 +154,10 @@ exports.updateAppointment = async (req, res, next) => {
     appointment = await Appointment.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
-    });
+    })
+      .populate('patient', 'name email phone')
+      .populate('therapist', 'name role')
+      .populate('branch', 'name');
 
     res.status(200).json({ success: true, data: appointment });
   } catch (err) {
