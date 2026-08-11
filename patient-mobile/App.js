@@ -457,7 +457,7 @@ export default function App() {
                   {reRequestingRequestId ? 'Select Alternative Date' : 'Request Appointment'}
                 </Text>
                 
-                <Text style={{ fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 10 }}>
+                <Text style={[styles.label, { marginBottom: 10, fontSize: 14 }]}>
                   Choose Practitioner
                 </Text>
                 {therapists.length === 0 ? (
@@ -470,11 +470,11 @@ export default function App() {
                         <TouchableOpacity
                           key={t._id}
                           style={{
-                            padding: 12,
-                            borderRadius: 8,
-                            borderWidth: 2,
-                            borderColor: isSelected ? '#3B82F6' : '#E2E8F0',
-                            backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.05)' : '#FFFFFF'
+                            padding: 16,
+                            borderRadius: 10,
+                            borderWidth: isSelected ? 2 : 1,
+                            borderColor: isSelected ? '#6366F1' : 'rgba(255,255,255,0.08)',
+                            backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.1)' : '#141B2D'
                           }}
                           onPress={() => {
                             if (!reRequestingRequestId) {
@@ -483,8 +483,10 @@ export default function App() {
                           }}
                           disabled={!!reRequestingRequestId}
                         >
-                          <Text style={{ fontWeight: '700', color: '#1E293B' }}>{t.name}</Text>
-                          <Text style={{ fontSize: 12, color: '#64748B' }}>
+                          <Text style={{ fontWeight: '700', fontSize: 16, color: isSelected ? '#6366F1' : '#F8FAFC' }}>
+                            {t.name}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: isSelected ? '#A5B4FC' : '#94A3B8', marginTop: 4 }}>
                             Branch: {t.branch ? t.branch.name : 'Main clinic'}
                           </Text>
                         </TouchableOpacity>
@@ -495,7 +497,7 @@ export default function App() {
 
                 {selectedTherapistId ? (
                   <View style={{ marginBottom: 20 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 10 }}>
+                    <Text style={[styles.label, { marginBottom: 10, fontSize: 14 }]}>
                       Choose Available Date
                     </Text>
                     {availableDates.length === 0 ? (
@@ -510,23 +512,23 @@ export default function App() {
                               key={idx}
                               style={{
                                 padding: 12,
-                                borderRadius: 8,
-                                borderWidth: 2,
-                                borderColor: isSelected ? '#3B82F6' : '#E2E8F0',
-                                backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.05)' : '#FFFFFF',
+                                borderRadius: 10,
+                                borderWidth: isSelected ? 2 : 1,
+                                borderColor: isSelected ? '#6366F1' : 'rgba(255,255,255,0.08)',
+                                backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.1)' : '#141B2D',
                                 alignItems: 'center',
-                                minWidth: 90,
+                                minWidth: 80,
                                 marginRight: 10
                               }}
                               onPress={() => setSelectedRequestedDate(dateStr)}
                             >
-                              <Text style={{ fontSize: 12, color: '#64748B' }}>
+                              <Text style={{ fontSize: 12, color: isSelected ? '#6366F1' : '#94A3B8' }}>
                                 {dateObj.toLocaleDateString([], { weekday: 'short' })}
                               </Text>
-                              <Text style={{ fontSize: 18, fontWeight: '700', color: '#1E293B', marginVertical: 2 }}>
+                              <Text style={{ fontSize: 18, fontWeight: '700', color: isSelected ? '#6366F1' : '#F8FAFC', marginVertical: 2 }}>
                                 {dateObj.getDate()}
                               </Text>
-                              <Text style={{ fontSize: 12, color: '#64748B' }}>
+                              <Text style={{ fontSize: 12, color: isSelected ? '#6366F1' : '#94A3B8' }}>
                                 {dateObj.toLocaleDateString([], { month: 'short' })}
                               </Text>
                             </TouchableOpacity>
