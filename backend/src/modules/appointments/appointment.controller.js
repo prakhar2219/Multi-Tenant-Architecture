@@ -102,6 +102,8 @@ exports.createAppointment = async (req, res, next) => {
       therapist,
       date,
       duration,
+      appointmentFee: therapistObj.appointmentFee || 0,
+      paymentStatus: 'Unpaid',
       notes
     });
 
@@ -127,6 +129,27 @@ exports.updateAppointment = async (req, res, next) => {
     let appointment = await Appointment.findOne(filter);
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found or not in your scope' });
+    }
+
+    // Check payment authorization status for check-in exception
+    if (req.body.checkInApprovedWithoutPayment !== undefined) {
+      if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN'].includes(req.user.role)) {
+        return res.status(403).json({ success: false, error: 'Only admins can authorize check-in exception' });
+      }
+    }
+
+    // Apply unpaid check-in restriction
+    if (req.body.status === 'Checked In') {
+      const isUnpaid = appointment.paymentStatus === 'Unpaid';
+      const isOverrideApproved = appointment.checkInApprovedWithoutPayment || req.body.checkInApprovedWithoutPayment === true;
+      if (isUnpaid && !isOverrideApproved) {
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN'].includes(req.user.role)) {
+          return res.status(400).json({ success: false, error: 'Cannot check in unpaid appointment without Branch Admin exception authorization' });
+        } else {
+          // Admin is checking in directly, so automatically authorize the exception
+          req.body.checkInApprovedWithoutPayment = true;
+        }
+      }
     }
 
     if (patient) {

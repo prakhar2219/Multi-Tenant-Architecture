@@ -31,8 +31,21 @@ const appointmentSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Scheduled', 'Completed', 'Cancelled', 'Missed'],
+    enum: ['Scheduled', 'Checked In', 'In Session', 'Completed', 'Cancelled', 'Missed'],
     default: 'Scheduled'
+  },
+  appointmentFee: {
+    type: Number,
+    default: 0
+  },
+  paymentStatus: {
+    type: String,
+    enum: ['Unpaid', 'Paid'],
+    default: 'Unpaid'
+  },
+  checkInApprovedWithoutPayment: {
+    type: Boolean,
+    default: false
   },
   notes: String,
   createdAt: {

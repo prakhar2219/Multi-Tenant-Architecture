@@ -106,3 +106,156 @@ exports.updatePaymentStatus = async (req, res, next) => {
     next(err);
   }
 };
+
+// @desc    Process a cash payment
+// @route   POST /api/v1/payments/cash
+// @access  Private (Staff only)
+exports.payCash = async (req, res, next) => {
+  const Appointment = require('../appointments/appointment.model');
+  const { appointmentId } = req.body;
+
+  try {
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
+    }
+
+    // 1. Generate sequential/random invoice number
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(100 + Math.random() * 900);
+    const invoiceNumber = `INV-${timestamp}-${random}`;
+
+    // 2. Resolve branch associated with payment
+    const resolvedBranchId = req.user.branch || appointment.branch;
+
+    // 3. Create the Payment record
+    const payment = await Payment.create({
+      clinic: req.user.clinic,
+      branch: resolvedBranchId,
+      patient: appointment.patient,
+      amount: appointment.appointmentFee,
+      status: 'Paid',
+      invoiceNumber,
+      description: `Cash Payment for Appointment on ${new Date(appointment.date).toLocaleDateString()}`
+    });
+
+    // 4. Mark appointment as Paid
+    appointment.paymentStatus = 'Paid';
+    await appointment.save();
+
+    res.status(200).json({ success: true, data: payment, appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Create a Razorpay order
+// @route   POST /api/v1/payments/razorpay/order
+// @access  Private (Staff only)
+exports.createRazorpayOrder = async (req, res, next) => {
+  const Appointment = require('../appointments/appointment.model');
+  const { appointmentId } = req.body;
+
+  try {
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
+    }
+
+    const fee = appointment.appointmentFee || 0;
+    if (fee <= 0) {
+      return res.status(400).json({ success: false, error: 'Appointment fee must be greater than zero for online payment' });
+    }
+
+    const Razorpay = require('razorpay');
+    const hasKeys = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET;
+
+    let order;
+    if (hasKeys) {
+      const razorpay = new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID,
+        key_secret: process.env.RAZORPAY_KEY_SECRET
+      });
+
+      const options = {
+        amount: Math.round(fee * 100), // amount in smallest unit (paise/cents)
+        currency: 'INR',
+        receipt: `receipt_${appointment._id}`,
+        payment_capture: 1
+      };
+
+      order = await razorpay.orders.create(options);
+    } else {
+      // Mock / Simulation mode
+      order = {
+        id: `order_mock_${Date.now().toString().slice(-6)}`,
+        amount: Math.round(fee * 100),
+        currency: 'INR',
+        receipt: `receipt_${appointment._id}`,
+        status: 'created'
+      };
+    }
+
+    res.status(200).json({
+      success: true,
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key_id'
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Verify a Razorpay payment signature
+// @route   POST /api/v1/payments/razorpay/verify
+// @access  Private (Staff only)
+exports.verifyRazorpayPayment = async (req, res, next) => {
+  const Appointment = require('../appointments/appointment.model');
+  const { appointmentId, razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body;
+
+  try {
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
+    }
+
+    const hasKeys = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET;
+
+    if (hasKeys && !razorpay_order_id.startsWith('order_mock_')) {
+      const crypto = require('crypto');
+      const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
+      hmac.update(razorpay_order_id + '|' + razorpay_payment_id);
+      const generatedSignature = hmac.digest('hex');
+
+      if (generatedSignature !== razorpay_signature) {
+        return res.status(400).json({ success: false, error: 'Invalid payment signature' });
+      }
+    }
+
+    // Generate Invoice Number
+    const timestamp = Date.now().toString().slice(-6);
+    const random = Math.floor(100 + Math.random() * 900);
+    const invoiceNumber = `INV-${timestamp}-${random}`;
+
+    // Create the Payment record
+    const payment = await Payment.create({
+      clinic: req.user.clinic,
+      branch: appointment.branch,
+      patient: appointment.patient,
+      amount: appointment.appointmentFee,
+      status: 'Paid',
+      invoiceNumber,
+      description: `Razorpay Online Payment (Txn: ${razorpay_payment_id}) for Appointment on ${new Date(appointment.date).toLocaleDateString()}`
+    });
+
+    // Mark appointment as Paid
+    appointment.paymentStatus = 'Paid';
+    await appointment.save();
+
+    res.status(200).json({ success: true, data: payment, appointment });
+  } catch (err) {
+    next(err);
+  }
+};

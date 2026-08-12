@@ -13,7 +13,7 @@ import {
   RefreshControl
 } from 'react-native';
 
-const API_URL = 'http://127.0.0.1:5000/api/v1';
+const API_URL = 'http://10.45.84.128:5000/api/v1';
 
 export default function App() {
   // Auth state
@@ -110,6 +110,11 @@ export default function App() {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
+      const freshUser = await apiFetch(`/patients/${user.id || user._id}`);
+      if (freshUser && freshUser.data) {
+        setUser({ ...freshUser.data, id: freshUser.data._id });
+      }
+
       const exData = await apiFetch('/exercises/my-exercises');
       setExercises(exData.data);
 
@@ -222,6 +227,53 @@ export default function App() {
     } catch (err) {
       Alert.alert('Error', err.message);
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePayOnlineMobile = async (apptId, amount) => {
+    try {
+      setLoading(true);
+      const res = await apiFetch('/payments/razorpay/order', {
+        method: 'POST',
+        body: JSON.stringify({ appointmentId: apptId })
+      });
+
+      Alert.alert(
+        'Online Payment',
+        `Collect payment of ₹${res.amount / 100} for this appointment?`,
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+            onPress: () => setLoading(false)
+          },
+          {
+            text: 'Pay Now',
+            onPress: async () => {
+              try {
+                await apiFetch('/payments/razorpay/verify', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    appointmentId: apptId,
+                    razorpay_payment_id: `pay_mobile_mock_${Date.now().toString().slice(-6)}`,
+                    razorpay_order_id: res.orderId,
+                    razorpay_signature: 'mock_signature'
+                  })
+                });
+                Alert.alert('Success', 'Payment completed successfully!');
+                fetchDashboardData();
+              } catch (err) {
+                Alert.alert('Payment Failed', err.message);
+              } finally {
+                setLoading(false);
+              }
+            }
+          }
+        ]
+      );
+    } catch (err) {
+      Alert.alert('Error', err.message);
       setLoading(false);
     }
   };
@@ -370,6 +422,57 @@ export default function App() {
                 ))
               )}
             </View>
+
+            {/* Treatment Plan Card */}
+            {user.treatmentPlan && user.treatmentPlan.status !== 'None' && (
+              <View style={styles.card}>
+                <Text style={styles.cardHeader}>Active Treatment Plan</Text>
+                <Text style={styles.practitionerName}>{user.treatmentPlan.condition}</Text>
+                <Text style={[styles.practitionerDetail, { marginTop: 6 }]}>
+                  🎯 Goals: {user.treatmentPlan.goals}
+                </Text>
+                <Text style={[styles.practitionerDetail, { marginTop: 4 }]}>
+                  📅 Frequency: {user.treatmentPlan.frequency} ({user.treatmentPlan.duration})
+                </Text>
+                <View style={{ marginTop: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: 'rgba(99, 102, 241, 0.1)', borderRadius: 4, alignSelf: 'flex-start' }}>
+                  <Text style={{ fontSize: 11, color: '#6366F1', fontWeight: '700' }}>
+                    Status: {user.treatmentPlan.status}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {/* Clinical Profile Card */}
+            <View style={styles.card}>
+              <Text style={styles.cardHeader}>My Clinical Profile</Text>
+              <Text style={[styles.practitionerDetail, { marginTop: 4 }]}>
+                ⚠️ Allergies: <Text style={{ color: '#F43F5E', fontWeight: '700' }}>{user.allergies || 'None reported'}</Text>
+              </Text>
+              <Text style={[styles.practitionerDetail, { marginTop: 4 }]}>
+                💊 Medications: <Text style={{ color: '#F8FAFC', fontWeight: '600' }}>{user.currentMedications || 'None'}</Text>
+              </Text>
+              <Text style={[styles.practitionerDetail, { marginTop: 4 }]}>
+                🩹 Previous Injuries: <Text style={{ color: '#F8FAFC', fontWeight: '600' }}>{user.previousInjuries || 'None'}</Text>
+              </Text>
+              {user.relevantClinicalInfo ? (
+                <Text style={[styles.practitionerDetail, { marginTop: 4 }]}>
+                  🩺 Clinical Notes: <Text style={{ color: '#F8FAFC' }}>{user.relevantClinicalInfo}</Text>
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Medical Documents Card */}
+            {user.medicalDocuments && user.medicalDocuments.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.cardHeader}>My Clinical Documents</Text>
+                {user.medicalDocuments.map((doc, idx) => (
+                  <View key={idx} style={{ marginTop: 8, padding: 10, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 6, borderColor: 'rgba(255,255,255,0.05)', borderWidth: 1 }}>
+                    <Text style={{ color: '#F8FAFC', fontSize: 13, fontWeight: '700' }}>{doc.title}</Text>
+                    <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 2 }}>Shared: {new Date(doc.uploadedAt).toLocaleDateString()}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
@@ -664,6 +767,39 @@ export default function App() {
                           <Text style={styles.appointmentDetails}>Practitioner: {appt.therapist.name}</Text>
                           <Text style={styles.appointmentDetails}>Branch: {appt.branch.name}</Text>
                           {appt.notes && <Text style={styles.appointmentNotes}>Notes: {appt.notes}</Text>}
+
+                          {/* Payment Section */}
+                          <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)' }}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <Text style={{ fontSize: 13, color: '#94A3B8' }}>
+                                Appointment Fee: <Text style={{ fontWeight: '700', color: '#F8FAFC' }}>${appt.appointmentFee || 0}</Text>
+                              </Text>
+                              <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4, backgroundColor: appt.paymentStatus === 'Paid' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)' }}>
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: appt.paymentStatus === 'Paid' ? '#10B981' : '#F43F5E', textTransform: 'uppercase' }}>
+                                  {appt.paymentStatus || 'Unpaid'}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {appt.paymentStatus !== 'Paid' && (
+                              <TouchableOpacity 
+                                style={{
+                                  backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                  borderColor: 'rgba(99, 102, 241, 0.2)',
+                                  borderWidth: 1,
+                                  borderRadius: 8,
+                                  padding: 10,
+                                  alignItems: 'center',
+                                  marginTop: 10,
+                                }}
+                                onPress={() => handlePayOnlineMobile(appt._id, appt.appointmentFee)}
+                              >
+                                <Text style={{ color: '#6366F1', fontWeight: '600', fontSize: 13 }}>
+                                  💳 Pay Online (${appt.appointmentFee || 0})
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
                         </View>
                       ))
                     )}
@@ -990,9 +1126,9 @@ const styles = StyleSheet.create({
   },
   appointmentNotes: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#94A3B8',
     marginTop: 8,
-    fontStyle: 'italic',
+    lineHeight: 16,
   },
   noDataText: {
     fontSize: 14,

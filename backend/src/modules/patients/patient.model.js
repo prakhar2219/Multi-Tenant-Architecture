@@ -47,6 +47,34 @@ const patientSchema = new mongoose.Schema({
   },
   medicalHistory: [medicalConditionSchema],
   injuryNotes: String,
+  allergies: {
+    type: String,
+    default: ''
+  },
+  currentMedications: {
+    type: String,
+    default: ''
+  },
+  previousInjuries: {
+    type: String,
+    default: ''
+  },
+  relevantClinicalInfo: {
+    type: String,
+    default: ''
+  },
+  medicalDocuments: [{
+    title: { type: String, required: true },
+    url: { type: String, required: true },
+    uploadedAt: { type: Date, default: Date.now }
+  }],
+  treatmentPlan: {
+    condition: { type: String, default: '' },
+    goals: { type: String, default: '' },
+    frequency: { type: String, default: '' },
+    duration: { type: String, default: '' },
+    status: { type: String, enum: ['Active', 'Completed', 'None'], default: 'None' }
+  },
   status: {
     type: String,
     enum: ['Active', 'Inactive', 'Completed'],

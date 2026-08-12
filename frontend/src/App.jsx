@@ -52,6 +52,33 @@ export default function App() {
   // Active Session Conduct State
   const [activeConductAppointmentId, setActiveConductAppointmentId] = useState(null);
   const [activeSessionNotes, setActiveSessionNotes] = useState('');
+  const [therapistApptSubTab, setTherapistApptSubTab] = useState('today');
+
+  const [activeComplaint, setActiveComplaint] = useState('');
+  const [activePainLevel, setActivePainLevel] = useState(5);
+  const [activeMobilityScore, setActiveMobilityScore] = useState(5);
+  const [activeRecoveryPercentage, setActiveRecoveryPercentage] = useState(50);
+  const [activePatientReports, setActivePatientReports] = useState('');
+  const [activeAssessmentNotes, setActiveAssessmentNotes] = useState('');
+  const [activeTreatmentProvided, setActiveTreatmentProvided] = useState('');
+  const [activeTreatmentNotes, setActiveTreatmentNotes] = useState('');
+  const [activeFollowUpRequired, setActiveFollowUpRequired] = useState('No');
+  const [activeFollowUpRecommended, setActiveFollowUpRecommended] = useState('');
+  const [activeNextVisit, setActiveNextVisit] = useState('');
+
+  // Patient Clinical profile / treatment plan edit states
+  const [patientFileTab, setPatientFileTab] = useState('clinical');
+  const [patientAllergies, setPatientAllergies] = useState('');
+  const [patientMedications, setPatientMedications] = useState('');
+  const [patientInjuries, setPatientInjuries] = useState('');
+  const [patientClinicalInfo, setPatientClinicalInfo] = useState('');
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocUrl, setNewDocUrl] = useState('');
+  const [planCondition, setPlanCondition] = useState('');
+  const [planGoals, setPlanGoals] = useState('');
+  const [planFrequency, setPlanFrequency] = useState('');
+  const [planDuration, setPlanDuration] = useState('');
+  const [planStatus, setPlanStatus] = useState('None');
 
   // Super Admin Specific States
   const [saKPIs, setSaKPIs] = useState(null);
@@ -169,6 +196,9 @@ export default function App() {
   const [baProfileEmail, setBaProfileEmail] = useState('');
   const [baProfilePhone, setBaProfilePhone] = useState('');
   const [baProfilePassword, setBaProfilePassword] = useState('');
+
+  const [editingTherapistId, setEditingTherapistId] = useState(null);
+  const [editingFeeValue, setEditingFeeValue] = useState('');
   
   // Input Forms State
   const [newClinicCode, setNewClinicCode] = useState('');
@@ -1295,10 +1325,83 @@ export default function App() {
     try {
       const prg = await apiFetch(`/patients/${patient._id}/progress`);
       const ex = await apiFetch(`/exercises?patient=${patient._id}`);
-      setSelectedPatient(patient);
+      const freshRes = await apiFetch(`/patients/${patient._id}`);
+      const freshPatient = freshRes.data;
+
+      setSelectedPatient(freshPatient);
       setPatientProgress(prg.data);
       setPatientExercises(ex.data);
+
+      setPatientAllergies(freshPatient.allergies || '');
+      setPatientMedications(freshPatient.currentMedications || '');
+      setPatientInjuries(freshPatient.previousInjuries || '');
+      setPatientClinicalInfo(freshPatient.relevantClinicalInfo || '');
+      setPlanCondition(freshPatient.treatmentPlan?.condition || '');
+      setPlanGoals(freshPatient.treatmentPlan?.goals || '');
+      setPlanFrequency(freshPatient.treatmentPlan?.frequency || '');
+      setPlanDuration(freshPatient.treatmentPlan?.duration || '');
+      setPlanStatus(freshPatient.treatmentPlan?.status || 'None');
+
+      setPatientFileTab('clinical');
       setCurrentView('patient-details');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleSaveClinicalProfile = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch(`/patients/${selectedPatient._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          allergies: patientAllergies,
+          currentMedications: patientMedications,
+          previousInjuries: patientInjuries,
+          relevantClinicalInfo: patientClinicalInfo
+        })
+      });
+      setSelectedPatient(res.data);
+      showToast('Patient Clinical Profile saved successfully');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleSaveTreatmentPlan = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiFetch(`/patients/${selectedPatient._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          treatmentPlan: {
+            condition: planCondition,
+            goals: planGoals,
+            frequency: planFrequency,
+            duration: planDuration,
+            status: planStatus
+          }
+        })
+      });
+      setSelectedPatient(res.data);
+      showToast('Treatment Plan saved successfully');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleAddMedicalDoc = async (e) => {
+    e.preventDefault();
+    try {
+      const newDocs = [...(selectedPatient.medicalDocuments || []), { title: newDocTitle, url: newDocUrl }];
+      const res = await apiFetch(`/patients/${selectedPatient._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ medicalDocuments: newDocs })
+      });
+      setSelectedPatient(res.data);
+      showToast('Medical Document added successfully');
+      setNewDocTitle('');
+      setNewDocUrl('');
     } catch (err) {
       showToast(err.message);
     }
@@ -1451,13 +1554,52 @@ export default function App() {
   const handleCompleteActiveSession = async (e) => {
     e.preventDefault();
     try {
+      const compiledNotes = `
+[ASSESSMENT]
+Complaint: ${activeComplaint || 'None'}
+Patient Reports: ${activePatientReports || 'None'}
+Clinical Assessment: ${activeAssessmentNotes || 'None'}
+
+[TREATMENT]
+Provided: ${activeTreatmentProvided || 'None'}
+Notes: ${activeTreatmentNotes || 'None'}
+
+[FOLLOW-UP]
+Required: ${activeFollowUpRequired}
+Recommended: ${activeFollowUpRecommended || 'N/A'}
+Next Visit Window: ${activeNextVisit || 'N/A'}
+`.trim();
+
       await apiFetch(`/appointments/${activeConductAppointmentId}`, {
         method: 'PUT',
-        body: JSON.stringify({ status: 'Completed', notes: activeSessionNotes })
+        body: JSON.stringify({ status: 'Completed', notes: compiledNotes })
       });
-      showToast('Active session completed and logged!');
+
+      // Post progress metrics automatically
+      await apiFetch(`/patients/${selectedPatient._id}/progress`, {
+        method: 'POST',
+        body: JSON.stringify({
+          painLevel: Number(activePainLevel),
+          mobilityScore: Number(activeMobilityScore),
+          recoveryPercentage: Number(activeRecoveryPercentage),
+          therapistNotes: `Treatment provided: ${activeTreatmentProvided || 'General PT'}. Notes: ${activeTreatmentNotes || 'N/A'}`
+        })
+      });
+
+      showToast('Active session completed and logged successfully!');
       setActiveConductAppointmentId(null);
-      setActiveSessionNotes('');
+      setActiveComplaint('');
+      setActivePainLevel(5);
+      setActiveMobilityScore(5);
+      setActiveRecoveryPercentage(50);
+      setActivePatientReports('');
+      setActiveAssessmentNotes('');
+      setActiveTreatmentProvided('');
+      setActiveTreatmentNotes('');
+      setActiveFollowUpRequired('No');
+      setActiveFollowUpRecommended('');
+      setActiveNextVisit('');
+
       fetchTherapistData();
       const ap = await apiFetch('/appointments');
       setAppointments(ap.data);
@@ -1473,8 +1615,150 @@ export default function App() {
         method: 'PUT',
         body: JSON.stringify({ status })
       });
-      setAppointments(appointments.map(a => a._id === id ? { ...a, status: data.data.status } : a));
+      setAppointments(appointments.map(a => a._id === id ? { ...a, status: data.data.status, paymentStatus: data.data.paymentStatus, checkInApprovedWithoutPayment: data.data.checkInApprovedWithoutPayment } : a));
       showToast(`Appointment status updated to ${status}`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleSaveTherapistFee = async (staffId) => {
+    const parsedFee = Number(editingFeeValue);
+    if (isNaN(parsedFee) || parsedFee < 0) {
+      showToast('Please enter a valid positive number');
+      return;
+    }
+    try {
+      const data = await apiFetch(`/users/staff/${staffId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ appointmentFee: parsedFee })
+      });
+      setStaff(staff.map(s => s._id === staffId ? { ...s, appointmentFee: data.data.appointmentFee } : s));
+      setEditingTherapistId(null);
+      showToast('Therapist appointment fee updated successfully');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handlePayCash = async (apptId) => {
+    if (!confirm('Verify cash has been collected and mark this appointment as Paid?')) return;
+    try {
+      const data = await apiFetch('/payments/cash', {
+        method: 'POST',
+        body: JSON.stringify({ appointmentId: apptId })
+      });
+      setAppointments(appointments.map(a => a._id === apptId ? { ...a, paymentStatus: 'Paid' } : a));
+      const py = await apiFetch('/payments');
+      setPayments(py.data);
+      showToast('Payment marked as PAID via Cash');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleAuthorizeException = async (apptId) => {
+    try {
+      const data = await apiFetch(`/appointments/${apptId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ checkInApprovedWithoutPayment: true })
+      });
+      setAppointments(appointments.map(a => a._id === apptId ? { ...a, checkInApprovedWithoutPayment: true } : a));
+      showToast('Check-in exception authorized successfully');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handlePayOnline = async (apptId) => {
+    try {
+      const loadRzp = () => {
+        return new Promise((resolve) => {
+          if (window.Razorpay) {
+            resolve(true);
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.onload = () => resolve(true);
+          script.onerror = () => resolve(false);
+          document.body.appendChild(script);
+        });
+      };
+
+      const loaded = await loadRzp();
+      if (!loaded) {
+        showToast('Failed to load Razorpay SDK. Please check your network.');
+        return;
+      }
+
+      const res = await apiFetch('/payments/razorpay/order', {
+        method: 'POST',
+        body: JSON.stringify({ appointmentId: apptId })
+      });
+
+      if (res.orderId.startsWith('order_mock_')) {
+        const simulatePay = confirm(
+          `Razorpay Simulation Mode:\nOrder ID: ${res.orderId}\nAmount: ${res.amount / 100} INR\n\nClick OK to simulate successful online payment, or Cancel to fail.`
+        );
+        if (simulatePay) {
+          await apiFetch('/payments/razorpay/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+              appointmentId: apptId,
+              razorpay_payment_id: `pay_mock_${Date.now().toString().slice(-6)}`,
+              razorpay_order_id: res.orderId,
+              razorpay_signature: 'mock_signature'
+            })
+          });
+          setAppointments(appointments.map(a => a._id === apptId ? { ...a, paymentStatus: 'Paid' } : a));
+          const py = await apiFetch('/payments');
+          setPayments(py.data);
+          showToast('Payment verified successfully (Simulated)');
+        } else {
+          showToast('Payment simulation cancelled');
+        }
+        return;
+      }
+
+      const options = {
+        key: res.keyId,
+        amount: res.amount,
+        currency: res.currency,
+        name: 'Aura Healthcare',
+        description: 'Standard Appointment Fee',
+        order_id: res.orderId,
+        handler: async function (response) {
+          try {
+            await apiFetch('/payments/razorpay/verify', {
+              method: 'POST',
+              body: JSON.stringify({
+                appointmentId: apptId,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature
+              })
+            });
+            setAppointments(appointments.map(a => a._id === apptId ? { ...a, paymentStatus: 'Paid' } : a));
+            const py = await apiFetch('/payments');
+            setPayments(py.data);
+            showToast('Payment successful & verified!');
+          } catch (err) {
+            showToast(err.message);
+          }
+        },
+        prefill: {
+          name: '',
+          email: '',
+          contact: ''
+        },
+        theme: {
+          color: '#6366F1'
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
     } catch (err) {
       showToast(err.message);
     }
@@ -1999,12 +2283,29 @@ export default function App() {
 
           {user.role === 'THERAPIST' && (
             <>
+              <div style={{ padding: '4px 8px', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '10px' }}>Clinical</div>
               <button 
                 className={`btn ${currentView === 'patients' ? 'btn-primary' : 'btn-outline'}`}
                 onClick={() => setCurrentView('patients')}
                 style={{ justifyContent: 'flex-start' }}
               >
                 🧑‍🦽 Patient Directory
+              </button>
+              <button 
+                className={`btn ${currentView === 'therapist-appointments' ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setCurrentView('therapist-appointments')}
+                style={{ justifyContent: 'flex-start' }}
+              >
+                📅 My Appointments
+              </button>
+
+              <div style={{ padding: '4px 8px', fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--primary)', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '10px' }}>Schedule</div>
+              <button 
+                className={`btn ${currentView === 'therapist-schedule' ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => setCurrentView('therapist-schedule')}
+                style={{ justifyContent: 'flex-start' }}
+              >
+                ⚙️ My Schedule
               </button>
             </>
           )}
@@ -2208,24 +2509,43 @@ export default function App() {
                               </td>
                               <td>{a.patient ? a.patient.name : 'N/A'}</td>
                               <td>
-                                <span className={`badge ${a.status === 'Completed' ? 'badge-success' : 'badge-warning'}`}>
+                                <span className={`badge ${
+                                  a.status === 'Completed' ? 'badge-success' : 
+                                  a.status === 'Checked In' ? 'badge-info' : 
+                                  a.status === 'In Session' ? 'badge-secondary' : 
+                                  a.status === 'Cancelled' || a.status === 'Missed' ? 'badge-danger' : 'badge-warning'
+                                }`}>
                                   {a.status}
                                 </span>
                               </td>
                               <td>
-                                {a.status === 'Scheduled' && (
-                                  <button
-                                    className="btn btn-secondary"
-                                    onClick={() => {
-                                      handleViewPatientDetails(a.patient);
-                                      setActiveConductAppointmentId(a._id);
-                                      setActiveSessionNotes('');
-                                    }}
-                                    style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                                  >
-                                    Conduct Session
-                                  </button>
-                                )}
+                                <div style={{ display: 'flex', gap: '5px' }}>
+                                  {a.status === 'Scheduled' && (
+                                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Waiting for check-in</span>
+                                  )}
+                                  {a.status === 'Checked In' && (
+                                    <button
+                                      className="btn btn-primary"
+                                      onClick={() => handleUpdateApptStatus(a._id, 'In Session')}
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                    >
+                                      ▶ Start Session
+                                    </button>
+                                  )}
+                                  {a.status === 'In Session' && (
+                                    <button
+                                      className="btn btn-secondary"
+                                      onClick={() => {
+                                        handleViewPatientDetails(a.patient);
+                                        setActiveConductAppointmentId(a._id);
+                                        setActiveSessionNotes('');
+                                      }}
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                    >
+                                      Conduct Session
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -2595,6 +2915,7 @@ export default function App() {
                         <th style={{ padding: '12px' }}>Name</th>
                         <th style={{ padding: '12px' }}>Role</th>
                         <th style={{ padding: '12px' }}>Branch</th>
+                        {currentView === 'ba-staff-therapists' && <th style={{ padding: '12px' }}>Appointment Fee</th>}
                         <th style={{ padding: '12px' }}>Status</th>
                         <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -2614,6 +2935,51 @@ export default function App() {
                           </td>
                           <td style={{ padding: '12px' }}>{s.role}</td>
                           <td style={{ padding: '12px' }}>{s.branch ? s.branch.name : 'Central Hub'}</td>
+                          {currentView === 'ba-staff-therapists' && (
+                            <td style={{ padding: '12px' }}>
+                              {editingTherapistId === s._id ? (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <input
+                                    type="number"
+                                    className="form-input"
+                                    style={{ width: '80px', padding: '4px 8px', fontSize: '0.9rem', minHeight: 'unset' }}
+                                    value={editingFeeValue}
+                                    onChange={(e) => setEditingFeeValue(e.target.value)}
+                                  />
+                                  <button
+                                    className="btn btn-secondary"
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem', minHeight: 'unset' }}
+                                    onClick={() => handleSaveTherapistFee(s._id)}
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    className="btn btn-outline"
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem', minHeight: 'unset' }}
+                                    onClick={() => setEditingTherapistId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ fontWeight: '600', color: 'var(--secondary)' }}>${s.appointmentFee || 0}</span>
+                                  {user.role === 'BRANCH_ADMIN' && (
+                                    <button
+                                      className="btn btn-outline"
+                                      style={{ padding: '2px 6px', fontSize: '0.7rem', minHeight: 'unset', borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                                      onClick={() => {
+                                        setEditingTherapistId(s._id);
+                                        setEditingFeeValue(s.appointmentFee || 0);
+                                      }}
+                                    >
+                                      ✏️ Edit
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          )}
                           <td style={{ padding: '12px' }}>
                             <span style={{
                               padding: '4px 8px',
@@ -3066,6 +3432,8 @@ export default function App() {
                         <th style={{ padding: '12px' }}>Patient</th>
                         <th style={{ padding: '12px' }}>Practitioner</th>
                         <th style={{ padding: '12px' }}>Branch</th>
+                        <th style={{ padding: '12px' }}>Fee</th>
+                        <th style={{ padding: '12px' }}>Payment</th>
                         <th style={{ padding: '12px' }}>Status</th>
                         <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
                       </tr>
@@ -3073,18 +3441,48 @@ export default function App() {
                     <tbody>
                       {appointments.length === 0 ? (
                         <tr>
-                          <td colSpan="6" style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>No appointments found.</td>
+                          <td colSpan="8" style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>No appointments found.</td>
                         </tr>
                       ) : (
                         appointments.map(a => (
                           <tr key={a._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: '0.9rem' }}>
                             <td style={{ padding: '12px' }}>
-                              <div style={{ fontWeight: '600' }}>{new Date(a.date).toLocaleDateString()}</div>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                               <div style={{ fontWeight: '600' }}>{new Date(a.date).toLocaleDateString()}</div>
+                               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                             </td>
                             <td style={{ padding: '12px' }}>{a.patient ? a.patient.name : 'Unknown'}</td>
                             <td style={{ padding: '12px' }}>{a.therapist ? a.therapist.name : 'Unassigned'}</td>
                             <td style={{ padding: '12px' }}>{a.branch ? a.branch.name : 'Central'}</td>
+                            <td style={{ padding: '12px', fontWeight: '600', color: 'var(--text-primary)' }}>
+                              ${a.appointmentFee || 0}
+                            </td>
+                            <td style={{ padding: '12px' }}>
+                              {a.paymentStatus === 'Paid' ? (
+                                <span className="badge badge-success">PAID ✓</span>
+                              ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  <span className="badge badge-danger">UNPAID</span>
+                                  {a.status === 'Scheduled' && (
+                                    <div style={{ display: 'flex', gap: '4px', marginTop: '2px' }}>
+                                      <button
+                                        className="btn btn-outline"
+                                        onClick={() => handlePayCash(a._id)}
+                                        style={{ padding: '2px 6px', fontSize: '0.65rem', minHeight: 'unset', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                      >
+                                        💵 Cash
+                                      </button>
+                                      <button
+                                        className="btn btn-primary"
+                                        onClick={() => handlePayOnline(a._id)}
+                                        style={{ padding: '2px 6px', fontSize: '0.65rem', minHeight: 'unset', background: 'var(--primary)', color: 'white' }}
+                                      >
+                                        💳 Online
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
                             <td style={{ padding: '12px' }}>
                               <span style={{
                                 padding: '4px 8px',
@@ -3098,8 +3496,30 @@ export default function App() {
                               </span>
                             </td>
                             <td style={{ padding: '12px', textAlign: 'right' }}>
-                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} onClick={() => handleUpdateApptStatus(a._id, 'Completed')}>✓ Complete</button>
+                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                {a.status === 'Scheduled' && (
+                                  <button 
+                                    className="btn btn-outline" 
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} 
+                                    onClick={() => handleUpdateApptStatus(a._id, 'Checked In')}
+                                    disabled={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && !['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role)}
+                                    title={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment ? 'Check-in disabled: payment required' : ''}
+                                  >
+                                    ✓ Check In
+                                  </button>
+                                )}
+                                {a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && ['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
+                                  <button 
+                                    className="btn btn-outline"
+                                    onClick={() => handleAuthorizeException(a._id)}
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                  >
+                                    Authorize Exception
+                                  </button>
+                                )}
+                                {a.status === 'In Session' && (
+                                  <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} onClick={() => handleUpdateApptStatus(a._id, 'Completed')}>✓ Complete</button>
+                                )}
                                 <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--primary)', borderColor: 'var(--primary)' }} onClick={() => handleUpdateApptStatus(a._id, 'Scheduled')}>✓ Confirm</button>
                                 <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={() => handleUpdateApptStatus(a._id, 'Cancelled')}>✗ Cancel</button>
                                 <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={() => handleUpdateApptStatus(a._id, 'Missed')}>⚠️ Missed</button>
@@ -3113,113 +3533,464 @@ export default function App() {
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '30px' }}>
-                  {/* list appointments */}
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>📅 Scheduled Consultations</h3>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                          <th style={{ padding: '12px' }}>Date / Time</th>
-                          <th style={{ padding: '12px' }}>Patient</th>
-                          <th style={{ padding: '12px' }}>Practitioner</th>
-                          <th style={{ padding: '12px' }}>Branch</th>
-                          <th style={{ padding: '12px' }}>Status</th>
-                          <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {appointments.map(a => (
-                          <tr key={a._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: '0.9rem' }}>
-                            <td style={{ padding: '12px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    {/* list appointments */}
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>📅 Scheduled Consultations</h3>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                            <th style={{ padding: '12px' }}>Date / Time</th>
+                            <th style={{ padding: '12px' }}>Patient</th>
+                            <th style={{ padding: '12px' }}>Practitioner</th>
+                            <th style={{ padding: '12px' }}>Branch</th>
+                            <th style={{ padding: '12px' }}>Fee</th>
+                            <th style={{ padding: '12px' }}>Payment</th>
+                            <th style={{ padding: '12px' }}>Status</th>
+                            <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {appointments.map(a => (
+                            <tr key={a._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: '0.9rem' }}>
+                              <td style={{ padding: '12px' }}>
+                                <div style={{ fontWeight: '600' }}>{new Date(a.date).toLocaleDateString()}</div>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              </td>
+                              <td style={{ padding: '12px' }}>{a.patient ? a.patient.name : 'Unknown'}</td>
+                              <td style={{ padding: '12px' }}>{a.therapist ? a.therapist.name : 'Unassigned'}</td>
+                              <td style={{ padding: '12px' }}>{a.branch ? a.branch.name : 'Central'}</td>
+                              <td style={{ padding: '12px', fontWeight: '600', color: 'var(--text-primary)' }}>
+                                ${a.appointmentFee || 0}
+                              </td>
+                              <td style={{ padding: '12px' }}>
+                                {a.paymentStatus === 'Paid' ? (
+                                  <span className="badge badge-success">PAID ✓</span>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <span className="badge badge-danger">UNPAID</span>
+                                    {a.status === 'Scheduled' && (
+                                      <div style={{ display: 'flex', gap: '4px', marginTop: '2px' }}>
+                                        <button
+                                          className="btn btn-outline"
+                                          onClick={() => handlePayCash(a._id)}
+                                          style={{ padding: '4px 8px', fontSize: '0.7rem', minHeight: 'unset', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                        >
+                                          💵 Pay Cash
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ padding: '12px' }}>
+                                <span style={{
+                                  padding: '4px 8px',
+                                  borderRadius: '4px',
+                                  fontSize: '0.75rem',
+                                  fontWeight: '700',
+                                  background: a.status === 'Completed' ? 'rgba(16, 185, 129, 0.15)' : a.status === 'Scheduled' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                                  color: a.status === 'Completed' ? 'var(--secondary)' : a.status === 'Scheduled' ? 'var(--primary)' : 'var(--accent)'
+                                }}>
+                                  {a.status}
+                                </span>
+                              </td>
+                              <td style={{ padding: '12px', textAlign: 'right' }}>
+                                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                  {a.status === 'Scheduled' && (
+                                    <button 
+                                      className="btn btn-outline" 
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} 
+                                      onClick={() => handleUpdateApptStatus(a._id, 'Checked In')}
+                                      disabled={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && !['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role)}
+                                      title={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment ? 'Check-in disabled: payment required' : ''}
+                                    >
+                                      ✓ Check In
+                                    </button>
+                                  )}
+                                  {a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && ['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
+                                    <button 
+                                      className="btn btn-outline"
+                                      onClick={() => handleAuthorizeException(a._id)}
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                    >
+                                      Authorize Exception
+                                    </button>
+                                  )}
+                                  {a.status === 'In Session' && (
+                                    <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} onClick={() => handleUpdateApptStatus(a._id, 'Completed')}>✓ Complete</button>
+                                  )}
+                                  <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={() => handleUpdateApptStatus(a._id, 'Cancelled')}>✗ Cancel</button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* NEW: PENDING APPOINTMENT REQUESTS */}
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>Pending Appointment Requests</h3>
+                      {appointmentRequests.filter(r => r.status === 'Pending').length === 0 ? (
+                        <p style={{ color: 'var(--text-secondary)' }}>No pending appointment requests.</p>
+                      ) : (
+                        <div className="table-container">
+                          <table className="custom-table">
+                            <thead>
+                              <tr>
+                                <th>Patient</th>
+                                <th>Therapist</th>
+                                <th>Requested Date</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {appointmentRequests.filter(r => r.status === 'Pending').map(r => (
+                                <tr key={r._id}>
+                                  <td style={{ fontWeight: '600' }}>{r.patient ? r.patient.name : 'N/A'}</td>
+                                  <td>{r.therapist ? r.therapist.name : 'N/A'}</td>
+                                  <td>{new Date(r.requestedDate).toLocaleDateString()}</td>
+                                  <td>
+                                    <span className="badge badge-warning">Pending</span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      className="btn btn-secondary"
+                                      onClick={() => handleSelectRequest(r)}
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                    >
+                                      Review
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    {selectedRequest ? (
+                      <div className="glass-panel" style={{ padding: '30px', border: '2px solid var(--primary)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                          <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Process Request</h3>
+                          <button className="btn btn-outline" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setSelectedRequest(null)}>
+                            Close
+                          </button>
+                        </div>
+                        <div style={{ fontSize: '0.9rem', marginBottom: '20px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '6px' }}>
+                          <p><strong>Patient:</strong> {selectedRequest.patient ? selectedRequest.patient.name : 'N/A'}</p>
+                          <p><strong>Therapist:</strong> {selectedRequest.therapist ? selectedRequest.therapist.name : 'N/A'}</p>
+                          <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()}</p>
+                          {selectedRequest.patient?.injuryNotes && <p><strong>Diagnosis Notes:</strong> {selectedRequest.patient.injuryNotes}</p>}
+                        </div>
+
+                        <h4 style={{ marginBottom: '10px' }}>Option A: Approve & Schedule</h4>
+                        <form onSubmit={handleScheduleRequest} style={{ marginBottom: '30px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Available Slots for {new Date(selectedRequest.requestedDate).toLocaleDateString()}</label>
+                            <select 
+                              className="form-select"
+                              value={selectedSlotTime}
+                              onChange={(e) => setSelectedSlotTime(e.target.value)}
+                              required
+                            >
+                              <option value="">-- Choose Time Slot --</option>
+                              {selectedRequestSlots.map((s, idx) => (
+                                <option key={idx} value={s.start} disabled={!s.available}>
+                                  {s.time} {!s.available ? '(Booked)' : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                            Confirm & Schedule
+                          </button>
+                        </form>
+
+                        <h4 style={{ marginBottom: '10px' }}>Option B: Reject & Suggest Alternative Dates</h4>
+                        <form onSubmit={handleRejectRequest}>
+                          <div className="form-group">
+                            <label className="form-label">Unavailability Reason</label>
+                            <input 
+                              type="text"
+                              className="form-input"
+                              value={rejectionReasonText}
+                              onChange={(e) => setRejectionReasonText(e.target.value)}
+                              placeholder="Therapist fully booked on this date"
+                              required
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Suggested Dates (YYYY-MM-DD, comma separated)</label>
+                            <input 
+                              type="text"
+                              className="form-input"
+                              value={rejectionSuggestions}
+                              onChange={(e) => setRejectionSuggestions(e.target.value)}
+                              placeholder="e.g. 2026-08-16, 2026-08-17"
+                              required
+                            />
+                          </div>
+                          <button type="submit" className="btn btn-outline" style={{ width: '100%', borderColor: 'var(--accent)', color: 'var(--accent)' }}>
+                            Send Suggestions (Reject)
+                          </button>
+                        </form>
+                      </div>
+                    ) : (
+                      <div className="glass-panel" style={{ padding: '30px' }}>
+                        <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>📅 Schedule Appointment</h3>
+                        <form onSubmit={handleCaCreateAppointment} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} id="appt-schedule-form">
+                          <div className="form-group">
+                            <label className="form-label">Patient profile</label>
+                            <select className="form-select" value={newApptPatient} onChange={(e) => setNewApptPatient(e.target.value)} required>
+                              <option value="">Choose Patient</option>
+                              {patients.map(p => (
+                                <option key={p._id} value={p._id}>{p.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Therapist Practitioner</label>
+                            <select className="form-select" value={newApptTherapist} onChange={(e) => setNewApptTherapist(e.target.value)} required>
+                              <option value="">Choose Therapist</option>
+                              {staff.filter(s => s.role === 'THERAPIST').map(t => (
+                                <option key={t._id} value={t._id}>{t.name}</option>
+                              ))}
+                            </select>
+                          </div>
+                          {user.role === 'CLINIC_ADMIN' ? (
+                            <div className="form-group">
+                              <label className="form-label">Office Branch Location</label>
+                              <select className="form-select" value={newApptBranch} onChange={(e) => setNewApptBranch(e.target.value)} required>
+                                <option value="">Choose Branch</option>
+                                {branches.map(b => (
+                                  <option key={b._id} value={b._id}>{b.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          ) : (
+                            <div className="form-group">
+                              <label className="form-label">Office Branch Location (Auto-assigned)</label>
+                              <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                {user.branch ? user.branch.name || user.branch : 'Your assigned branch'}
+                              </div>
+                            </div>
+                          )}
+                          <div className="form-group">
+                            <label className="form-label">Appointment Date / Time</label>
+                            <input type="datetime-local" className="form-input" value={newApptDate} onChange={(e) => setNewApptDate(e.target.value)} required />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Session Duration (minutes)</label>
+                            <input type="number" className="form-input" value={newApptDuration} onChange={(e) => setNewApptDuration(e.target.value)} required />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Booking Agenda Notes</label>
+                            <textarea className="form-input" style={{ height: '70px', resize: 'none' }} value={newApptNotes} onChange={(e) => setNewApptNotes(e.target.value)} placeholder="Injury follow-up session" />
+                          </div>
+                          <button type="submit" className="btn btn-primary" style={{ marginTop: '10px' }} id="schedule-submit-btn">
+                            Confirm Schedule Booking
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VIEW: THERAPIST - MY APPOINTMENTS */}
+          {currentView === 'therapist-appointments' && (
+            <div>
+              <div style={{ marginBottom: '30px' }}>
+                <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>My Consultations Calendar</h1>
+                <p style={{ color: 'var(--text-secondary)' }}>Review today's appointments, upcoming schedules, and patient arrival statuses.</p>
+              </div>
+
+              {/* Segmented Sub-tabs */}
+              <div style={{ display: 'flex', gap: '15px', marginBottom: '30px', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px' }}>
+                <button 
+                  className={`btn ${therapistApptSubTab === 'today' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setTherapistApptSubTab('today')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  📅 Today
+                </button>
+                <button 
+                  className={`btn ${therapistApptSubTab === 'upcoming' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setTherapistApptSubTab('upcoming')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  📅 Upcoming
+                </button>
+                <button 
+                  className={`btn ${therapistApptSubTab === 'history' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setTherapistApptSubTab('history')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  ⏳ Session History
+                </button>
+              </div>
+
+              <div className="glass-panel" style={{ padding: '30px' }}>
+                <h3 style={{ marginBottom: '20px' }}>
+                  {therapistApptSubTab === 'today' ? "Today's Consultations" : therapistApptSubTab === 'upcoming' ? "Upcoming Schedules" : "Session History Ledger"}
+                </h3>
+                <div className="table-container">
+                  <table className="custom-table">
+                    <thead>
+                      <tr>
+                        <th>Date & Time</th>
+                        <th>Patient</th>
+                        <th>Branch</th>
+                        <th>Status</th>
+                        <th>Notes</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {appointments
+                        .filter(a => {
+                          const apptDate = new Date(a.date);
+                          const today = new Date();
+                          if (therapistApptSubTab === 'today') {
+                            return apptDate.toDateString() === today.toDateString();
+                          } else if (therapistApptSubTab === 'upcoming') {
+                            return new Date(a.date) > new Date() && apptDate.toDateString() !== today.toDateString() && a.status === 'Scheduled';
+                          } else {
+                            return ['Completed', 'Cancelled', 'Missed'].includes(a.status);
+                          }
+                        })
+                        .map(a => (
+                          <tr key={a._id}>
+                            <td>
                               <div style={{ fontWeight: '600' }}>{new Date(a.date).toLocaleDateString()}</div>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                {new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
                             </td>
-                            <td style={{ padding: '12px' }}>{a.patient ? a.patient.name : 'Unknown'}</td>
-                            <td style={{ padding: '12px' }}>{a.therapist ? a.therapist.name : 'Unassigned'}</td>
-                            <td style={{ padding: '12px' }}>{a.branch ? a.branch.name : 'Central'}</td>
-                            <td style={{ padding: '12px' }}>
-                              <span style={{
-                                padding: '4px 8px',
-                                borderRadius: '4px',
-                                fontSize: '0.75rem',
-                                fontWeight: '700',
-                                background: a.status === 'Completed' ? 'rgba(16, 185, 129, 0.15)' : a.status === 'Scheduled' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                color: a.status === 'Completed' ? 'var(--secondary)' : a.status === 'Scheduled' ? 'var(--primary)' : 'var(--accent)'
-                              }}>
+                            <td style={{ fontWeight: '600' }}>
+                              <span 
+                                style={{ color: 'var(--primary)', cursor: 'pointer', textDecoration: 'underline' }}
+                                onClick={() => handleViewPatientDetails(a.patient)}
+                              >
+                                {a.patient ? a.patient.name : 'N/A'}
+                              </span>
+                            </td>
+                            <td>{a.branch ? a.branch.name : 'N/A'}</td>
+                            <td>
+                              <span className={`badge ${
+                                a.status === 'Completed' ? 'badge-success' : 
+                                a.status === 'Checked In' ? 'badge-info' : 
+                                a.status === 'In Session' ? 'badge-secondary' : 
+                                a.status === 'Cancelled' || a.status === 'Missed' ? 'badge-danger' : 'badge-warning'
+                              }`}>
                                 {a.status}
                               </span>
                             </td>
-                            <td style={{ padding: '12px', textAlign: 'right' }}>
-                              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--secondary)', borderColor: 'var(--secondary)' }} onClick={() => handleUpdateApptStatus(a._id, 'Completed')}>✓ Complete</button>
-                                <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem', color: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={() => handleUpdateApptStatus(a._id, 'Cancelled')}>✗ Cancel</button>
+                            <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{a.notes || 'No description'}</td>
+                            <td>
+                              <div style={{ display: 'flex', gap: '5px' }}>
+                                {therapistApptSubTab === 'today' && a.status === 'Scheduled' && (
+                                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Waiting for check-in</span>
+                                )}
+                                {therapistApptSubTab === 'today' && a.status === 'Checked In' && (
+                                  <button
+                                    className="btn btn-primary"
+                                    onClick={() => handleUpdateApptStatus(a._id, 'In Session')}
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                  >
+                                    ▶ Start Session
+                                  </button>
+                                )}
+                                {therapistApptSubTab === 'today' && a.status === 'In Session' && (
+                                  <button
+                                    className="btn btn-secondary"
+                                    onClick={() => {
+                                      handleViewPatientDetails(a.patient);
+                                      setActiveConductAppointmentId(a._id);
+                                      setActiveSessionNotes('');
+                                    }}
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                  >
+                                    Conduct Session
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* schedule form */}
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>📅 Schedule Appointment</h3>
-                    <form onSubmit={handleCaCreateAppointment} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} id="appt-schedule-form">
-                      <div className="form-group">
-                        <label className="form-label">Patient profile</label>
-                        <select className="form-select" value={newApptPatient} onChange={(e) => setNewApptPatient(e.target.value)} required>
-                          <option value="">Choose Patient</option>
-                          {patients.map(p => (
-                            <option key={p._id} value={p._id}>{p.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Therapist Practitioner</label>
-                        <select className="form-select" value={newApptTherapist} onChange={(e) => setNewApptTherapist(e.target.value)} required>
-                          <option value="">Choose Therapist</option>
-                          {staff.filter(s => s.role === 'THERAPIST').map(t => (
-                            <option key={t._id} value={t._id}>{t.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      {user.role === 'CLINIC_ADMIN' ? (
-                        <div className="form-group">
-                          <label className="form-label">Office Branch Location</label>
-                          <select className="form-select" value={newApptBranch} onChange={(e) => setNewApptBranch(e.target.value)} required>
-                            <option value="">Choose Branch</option>
-                            {branches.map(b => (
-                              <option key={b._id} value={b._id}>{b.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        <div className="form-group">
-                          <label className="form-label">Office Branch Location (Auto-assigned)</label>
-                          <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                            {user.branch ? user.branch.name : 'Your assigned branch'}
-                          </div>
-                        </div>
+                      {appointments.filter(a => {
+                        const apptDate = new Date(a.date);
+                        const today = new Date();
+                        if (therapistApptSubTab === 'today') {
+                          return apptDate.toDateString() === today.toDateString();
+                        } else if (therapistApptSubTab === 'upcoming') {
+                          return new Date(a.date) > new Date() && apptDate.toDateString() !== today.toDateString() && a.status === 'Scheduled';
+                        } else {
+                          return ['Completed', 'Cancelled', 'Missed'].includes(a.status);
+                        }
+                      }).length === 0 && (
+                        <tr>
+                          <td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '20px 0' }}>
+                            No sessions found in this category.
+                          </td>
+                        </tr>
                       )}
-                      <div className="form-group">
-                        <label className="form-label">Appointment Date / Time</label>
-                        <input type="datetime-local" className="form-input" value={newApptDate} onChange={(e) => setNewApptDate(e.target.value)} required />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Session Duration (minutes)</label>
-                        <input type="number" className="form-input" value={newApptDuration} onChange={(e) => setNewApptDuration(e.target.value)} required />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Booking Agenda Notes</label>
-                        <textarea className="form-input" style={{ height: '70px', resize: 'none' }} value={newApptNotes} onChange={(e) => setNewApptNotes(e.target.value)} placeholder="Injury follow-up session" />
-                      </div>
-                      <button type="submit" className="btn btn-primary" style={{ marginTop: '10px' }} id="schedule-submit-btn">
-                        Confirm Schedule Booking
-                      </button>
-                    </form>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW: THERAPIST - MY SCHEDULE */}
+          {currentView === 'therapist-schedule' && (
+            <div>
+              <div style={{ marginBottom: '30px' }}>
+                <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>My Work Availability Schedule</h1>
+                <p style={{ color: 'var(--text-secondary)' }}>Review your weekly assigned office hours. For changes, request branch administrators directly.</p>
+              </div>
+
+              <div className="glass-panel" style={{ padding: '30px', maxWidth: '600px' }}>
+                <h3 style={{ marginBottom: '20px' }}>Assigned Weekly Slots</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Monday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Tuesday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Wednesday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Thursday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Friday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Saturday</strong>
+                    <span>09:00 AM – 05:00 PM</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', borderBottom: '1px solid var(--border-light)' }}>
+                    <strong>Sunday</strong>
+                    <span style={{ color: 'var(--accent)' }}>CLOSED / OFF</span>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           )}
 
@@ -4872,25 +5643,161 @@ export default function App() {
 
               {activeConductAppointmentId && (
                 <div className="glass-panel" style={{ padding: '30px', border: '2px solid var(--secondary)', marginBottom: '30px' }}>
-                  <h3 style={{ color: 'var(--secondary)', marginBottom: '15px' }}>⚡ Conducting Active Consultation</h3>
+                  <h3 style={{ color: 'var(--secondary)', marginBottom: '20px' }}>⚡ Clinical Session Workspace: Active Consultation</h3>
                   <form onSubmit={handleCompleteActiveSession}>
-                    <div className="form-group">
-                      <label className="form-label">Clinical Treatment & Progress Notes</label>
-                      <textarea
-                        className="form-textarea"
-                        value={activeSessionNotes}
-                        onChange={(e) => setActiveSessionNotes(e.target.value)}
-                        placeholder="Enter treatment summary, observed improvements, and recommendations..."
-                        rows="3"
-                        required
-                      />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '25px' }}>
+                      {/* COLUMN 1: ASSESSMENT */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>1. Clinical Assessment</h4>
+                        
+                        <div className="form-group">
+                          <label className="form-label">Current Complaint / Reason</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={activeComplaint} 
+                            onChange={(e) => setActiveComplaint(e.target.value)} 
+                            placeholder="e.g. Lower back pain, shoulder stiffness" 
+                            required 
+                          />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Pain Level (0-10)</label>
+                            <input 
+                              type="number" 
+                              min="0" 
+                              max="10" 
+                              className="form-input" 
+                              value={activePainLevel} 
+                              onChange={(e) => setActivePainLevel(e.target.value)} 
+                              required 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Mobility Score (0-10)</label>
+                            <input 
+                              type="number" 
+                              min="0" 
+                              max="10" 
+                              className="form-input" 
+                              value={activeMobilityScore} 
+                              onChange={(e) => setActiveMobilityScore(e.target.value)} 
+                              required 
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Overall Estimated Recovery (%)</label>
+                          <input 
+                            type="number" 
+                            min="0" 
+                            max="100" 
+                            className="form-input" 
+                            value={activeRecoveryPercentage} 
+                            onChange={(e) => setActiveRecoveryPercentage(e.target.value)} 
+                            required 
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Patient Subjective Reports</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={activePatientReports} 
+                            onChange={(e) => setActivePatientReports(e.target.value)} 
+                            placeholder="Patient reports pain reduced since previous session..." 
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Therapist Assessment Notes</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={activeAssessmentNotes} 
+                            onChange={(e) => setActiveAssessmentNotes(e.target.value)} 
+                            placeholder="Improved passive hip flexion range, less local tenderness..." 
+                            rows="2"
+                          />
+                        </div>
+                      </div>
+
+                      {/* COLUMN 2: TREATMENT & FOLLOW-UP */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>2. Treatment & Follow-up</h4>
+
+                        <div className="form-group">
+                          <label className="form-label">Treatment Provided</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={activeTreatmentProvided} 
+                            onChange={(e) => setActiveTreatmentProvided(e.target.value)} 
+                            placeholder="e.g. Manual Therapy, Soft Tissue Mobilization" 
+                            required 
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Treatment / Session Notes</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={activeTreatmentNotes} 
+                            onChange={(e) => setActiveTreatmentNotes(e.target.value)} 
+                            placeholder="Lumbar mobilization performed. Patient tolerated treatment well..." 
+                            rows="3"
+                            required
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Follow-up Required?</label>
+                          <select 
+                            className="form-select" 
+                            value={activeFollowUpRequired} 
+                            onChange={(e) => setActiveFollowUpRequired(e.target.value)}
+                          >
+                            <option value="No">No</option>
+                            <option value="Yes">Yes - Recommended</option>
+                          </select>
+                        </div>
+
+                        {activeFollowUpRequired === 'Yes' && (
+                          <>
+                            <div className="form-group">
+                              <label className="form-label">Recommended Frequency</label>
+                              <input 
+                                type="text" 
+                                className="form-input" 
+                                value={activeFollowUpRecommended} 
+                                onChange={(e) => setActiveFollowUpRecommended(e.target.value)} 
+                                placeholder="e.g. 2 sessions/week" 
+                              />
+                            </div>
+                            <div className="form-group">
+                              <label className="form-label">Recommended Next Visit Window</label>
+                              <input 
+                                type="text" 
+                                className="form-input" 
+                                value={activeNextVisit} 
+                                onChange={(e) => setActiveNextVisit(e.target.value)} 
+                                placeholder="e.g. Within 3-4 days" 
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button type="submit" className="btn btn-secondary">
-                        ✓ Complete Session & Log Notes
+
+                    <div style={{ display: 'flex', gap: '15px' }}>
+                      <button type="submit" className="btn btn-secondary" style={{ flex: 1, padding: '12px' }}>
+                        ✓ Complete Active Session & Save History
                       </button>
-                      <button type="button" className="btn btn-outline" onClick={() => setActiveConductAppointmentId(null)}>
-                        Cancel Conducting
+                      <button type="button" className="btn btn-outline" onClick={() => setActiveConductAppointmentId(null)} style={{ padding: '12px 24px' }}>
+                        Cancel
                       </button>
                     </div>
                   </form>
@@ -4926,239 +5833,447 @@ export default function App() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
-                {/* REHABILITATION PRESCRIPTIONS */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px' }}>Prescribe Rehabilitation Exercise</h3>
-                    <form onSubmit={handlePrescribeExercise}>
-                      <div className="form-group">
-                        <label className="form-label" style={{ color: 'var(--primary)' }}>📖 Load from Global Exercise Library</label>
-                        <select 
-                          className="form-select"
-                          onChange={(e) => {
-                            const selected = saExerciseTemplates.find(ex => ex._id === e.target.value);
-                            if (selected) {
-                              setNewExTitle(selected.title || '');
-                              setNewExDesc(selected.description || '');
-                              setNewExVideoUrl(selected.videoUrl || '');
-                              setNewExReps(selected.repetitions || '3 sets of 10');
-                              setNewExFreq(selected.frequency || 'Daily');
-                              setNewExDuration(selected.duration || '10');
-                              setNewExDifficulty(selected.difficulty || 'Medium');
-                            }
-                          }}
-                          defaultValue=""
-                        >
-                          <option value="">-- Choose an exercise template --</option>
-                          {saExerciseTemplates.map(ex => (
-                            <option key={ex._id} value={ex._id}>{ex.title} ({ex.difficulty})</option>
+              {/* Segmented Tabs inside Patient Details */}
+              <div style={{ display: 'flex', gap: '15px', marginBottom: '30px', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px' }}>
+                <button 
+                  className={`btn ${patientFileTab === 'clinical' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setPatientFileTab('clinical')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  📋 Clinical Profile & Plan
+                </button>
+                <button 
+                  className={`btn ${patientFileTab === 'exercises' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setPatientFileTab('exercises')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  🏋️ Prescribe Exercises
+                </button>
+                <button 
+                  className={`btn ${patientFileTab === 'progress' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setPatientFileTab('progress')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  📈 Recovery Progress Logs
+                </button>
+              </div>
+
+              {patientFileTab === 'clinical' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
+                  {/* CLINICAL PROFILE COLUMN */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Clinical Profile</h3>
+                      <form onSubmit={handleSaveClinicalProfile} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <div className="form-group">
+                          <label className="form-label">Known Allergies</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={patientAllergies} 
+                            onChange={(e) => setPatientAllergies(e.target.value)} 
+                            placeholder="e.g. Penicillin, Latex, None" 
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Current Medications</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={patientMedications} 
+                            onChange={(e) => setPatientMedications(e.target.value)} 
+                            placeholder="e.g. Ibuprofen 400mg daily" 
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Previous Injuries / Surgeries</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={patientInjuries} 
+                            onChange={(e) => setPatientInjuries(e.target.value)} 
+                            placeholder="e.g. ACL reconstruction 2022" 
+                            rows="2"
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Relevant Clinical Information</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={patientClinicalInfo} 
+                            onChange={(e) => setPatientClinicalInfo(e.target.value)} 
+                            placeholder="e.g. Hypertension controlled with medication" 
+                            rows="2"
+                          />
+                        </div>
+                        <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                          Save Clinical Profile
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* MEDICAL DOCUMENTS */}
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Medical Documents</h3>
+                      
+                      <form onSubmit={handleAddMedicalDoc} style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-light)', paddingBottom: '20px' }}>
+                        <div className="form-group">
+                          <label className="form-label">Document Title</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={newDocTitle} 
+                            onChange={(e) => setNewDocTitle(e.target.value)} 
+                            placeholder="e.g. Lumbar X-Ray Report" 
+                            required 
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Document URL</label>
+                          <input 
+                            type="url" 
+                            className="form-input" 
+                            value={newDocUrl} 
+                            onChange={(e) => setNewDocUrl(e.target.value)} 
+                            placeholder="e.g. https://example.com/reports/xray.pdf" 
+                            required 
+                          />
+                        </div>
+                        <button type="submit" className="btn btn-outline" style={{ width: '100%' }}>
+                          + Add Document Link
+                        </button>
+                      </form>
+
+                      {(!selectedPatient.medicalDocuments || selectedPatient.medicalDocuments.length === 0) ? (
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No clinical documents uploaded.</p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {selectedPatient.medicalDocuments.map((doc, idx) => (
+                            <div key={idx} style={{ padding: '12px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-light)', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div>
+                                <h4 style={{ margin: 0, fontSize: '0.9rem' }}>{doc.title}</h4>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Uploaded: {new Date(doc.uploadedAt).toLocaleDateString()}</span>
+                              </div>
+                              <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                                View File ↗
+                              </a>
+                            </div>
                           ))}
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Exercise Title</label>
-                        <input 
-                          type="text" 
-                          className="form-input" 
-                          value={newExTitle} 
-                          onChange={(e) => setNewExTitle(e.target.value)} 
-                          placeholder="Thoracic Spinal Extension" 
-                          required 
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Instructions Description</label>
-                        <textarea 
-                          className="form-textarea" 
-                          value={newExDesc} 
-                          onChange={(e) => setNewExDesc(e.target.value)} 
-                          placeholder="Slowly lay on belly and extend elbows..." 
-                          rows="3"
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Video URL (YouTube/Vimeo Embed)</label>
-                        <input 
-                          type="url" 
-                          className="form-input" 
-                          value={newExVideoUrl} 
-                          onChange={(e) => setNewExVideoUrl(e.target.value)} 
-                          placeholder="https://www.youtube.com/embed/5a1iV_Y4wLw" 
-                        />
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* TREATMENT PLAN COLUMN */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Rehabilitation & Treatment Plan</h3>
+                      <form onSubmit={handleSaveTreatmentPlan} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <div className="form-group">
-                          <label className="form-label">Repetitions</label>
+                          <label className="form-label">Clinical Condition</label>
                           <input 
                             type="text" 
                             className="form-input" 
-                            value={newExReps} 
-                            onChange={(e) => setNewExReps(e.target.value)} 
-                            placeholder="3 sets of 10" 
+                            value={planCondition} 
+                            onChange={(e) => setPlanCondition(e.target.value)} 
+                            placeholder="e.g. Lumbar Herniated Disc" 
                             required 
                           />
                         </div>
                         <div className="form-group">
-                          <label className="form-label">Frequency</label>
-                          <input 
-                            type="text" 
-                            className="form-input" 
-                            value={newExFreq} 
-                            onChange={(e) => setNewExFreq(e.target.value)} 
-                            placeholder="Daily" 
-                            required 
+                          <label className="form-label">Plan Goals</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={planGoals} 
+                            onChange={(e) => setPlanGoals(e.target.value)} 
+                            placeholder="e.g. Eliminate radiating leg pain, restore lumbar extension mobility" 
+                            rows="3"
+                            required
                           />
                         </div>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                        <div className="form-group">
-                          <label className="form-label">Est. Duration (Mins)</label>
-                          <input 
-                            type="number" 
-                            className="form-input" 
-                            value={newExDuration} 
-                            onChange={(e) => setNewExDuration(e.target.value)} 
-                            required 
-                          />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Frequency (per week)</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={planFrequency} 
+                              onChange={(e) => setPlanFrequency(e.target.value)} 
+                              placeholder="e.g. 3 sessions/week" 
+                              required 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Duration (weeks)</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={planDuration} 
+                              onChange={(e) => setPlanDuration(e.target.value)} 
+                              placeholder="e.g. 6 weeks" 
+                              required 
+                            />
+                          </div>
                         </div>
                         <div className="form-group">
-                          <label className="form-label">Difficulty</label>
+                          <label className="form-label">Plan Status</label>
                           <select 
                             className="form-select" 
-                            value={newExDifficulty} 
-                            onChange={(e) => setNewExDifficulty(e.target.value)}
+                            value={planStatus} 
+                            onChange={(e) => setPlanStatus(e.target.value)}
                           >
-                            <option value="Easy">Easy</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Hard">Hard</option>
+                            <option value="None">No Active Plan</option>
+                            <option value="Active">Active Plan</option>
+                            <option value="Completed">Completed Plan</option>
                           </select>
                         </div>
-                      </div>
-                      <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                        Prescribe Active Plan
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px' }}>Prescribed Rehabilitation Routine</h3>
-                    {patientExercises.length === 0 ? (
-                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No exercise plans prescribed yet.</p>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        {patientExercises.map(e => (
-                          <div key={e._id} style={{ border: '1px solid var(--border-light)', padding: '16px', borderRadius: '8px', background: 'rgba(255,255,255,0.01)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                              <h4 style={{ color: 'var(--primary)' }}>{e.title}</h4>
-                              <span className="badge badge-info">{e.difficulty}</span>
-                            </div>
-                            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>{e.description}</p>
-                            <div style={{ display: 'flex', gap: '12px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                              <span>🔄 {e.repetitions}</span>
-                              <span>📅 {e.frequency}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                        <button type="submit" className="btn btn-secondary" style={{ width: '100%' }}>
+                          Update & Save Plan
+                        </button>
+                      </form>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                {/* RECOVERY PROGRESS STATS */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px' }}>Log Recovery Progress</h3>
-                    <form onSubmit={handleAddProgressLog}>
-                      <div className="form-group">
-                        <label className="form-label">Pain Level (0 = No Pain, 10 = Severe Pain)</label>
-                        <input 
-                          type="range" 
-                          min="0" 
-                          max="10" 
-                          className="form-input"
-                          style={{ padding: '4px' }}
-                          value={newProgressPain} 
-                          onChange={(e) => setNewProgressPain(e.target.value)} 
-                          required 
-                        />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                          <span>0 (None)</span>
-                          <span style={{ color: 'var(--accent)', fontWeight: '700' }}>Current: {newProgressPain}</span>
-                          <span>10 (Severe)</span>
+              {patientFileTab === 'exercises' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
+                  {/* REHABILITATION PRESCRIPTIONS */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Prescribe Rehabilitation Exercise</h3>
+                      <form onSubmit={handlePrescribeExercise}>
+                        <div className="form-group">
+                          <label className="form-label" style={{ color: 'var(--primary)' }}>📖 Load from Global Exercise Library</label>
+                          <select 
+                            className="form-select"
+                            onChange={(e) => {
+                              const selected = saExerciseTemplates.find(ex => ex._id === e.target.value);
+                              if (selected) {
+                                setNewExTitle(selected.title || '');
+                                setNewExDesc(selected.description || '');
+                                setNewExVideoUrl(selected.videoUrl || '');
+                                setNewExReps(selected.repetitions || '3 sets of 10');
+                                setNewExFreq(selected.frequency || 'Daily');
+                                setNewExDuration(selected.duration || '10');
+                                setNewExDifficulty(selected.difficulty || 'Medium');
+                              }
+                            }}
+                            defaultValue=""
+                          >
+                            <option value="">-- Choose an exercise template --</option>
+                            {saExerciseTemplates.map(ex => (
+                              <option key={ex._id} value={ex._id}>{ex.title} ({ex.difficulty})</option>
+                            ))}
+                          </select>
                         </div>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Mobility Score (0 = Immobile, 10 = Full Movement)</label>
-                        <input 
-                          type="range" 
-                          min="0" 
-                          max="10" 
-                          className="form-input"
-                          style={{ padding: '4px' }}
-                          value={newProgressMobility} 
-                          onChange={(e) => setNewProgressMobility(e.target.value)} 
-                          required 
-                        />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                          <span>0 (None)</span>
-                          <span style={{ color: 'var(--secondary)', fontWeight: '700' }}>Current: {newProgressMobility}</span>
-                          <span>10 (Full)</span>
+                        <div className="form-group">
+                          <label className="form-label">Exercise Title</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={newExTitle} 
+                            onChange={(e) => setNewExTitle(e.target.value)} 
+                            placeholder="Thoracic Spinal Extension" 
+                            required 
+                          />
                         </div>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Overall Estimated Recovery (%)</label>
-                        <input 
-                          type="number" 
-                          min="0" 
-                          max="100" 
-                          className="form-input" 
-                          value={newProgressRecovery} 
-                          onChange={(e) => setNewProgressRecovery(e.target.value)} 
-                          required 
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Therapist Progress Notes</label>
-                        <textarea 
-                          className="form-textarea" 
-                          value={newProgressNotes} 
-                          onChange={(e) => setNewProgressNotes(e.target.value)} 
-                          placeholder="Patient reported less stiffness during rotation exercises." 
-                          rows="2"
-                        />
-                      </div>
-                      <button type="submit" className="btn btn-secondary" style={{ width: '100%' }}>
-                        Log Metrics Entry
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="glass-panel" style={{ padding: '30px' }}>
-                    <h3 style={{ marginBottom: '20px' }}>Recovery Progress Logs</h3>
-                    {patientProgress.length === 0 ? (
-                      <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No progress metrics recorded yet.</p>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        {patientProgress.map(p => (
-                          <div key={p._id} style={{ borderBottom: '1px solid var(--border-light)', paddingBottom: '12px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
-                              <strong>{new Date(p.date).toLocaleDateString()}</strong>
-                              <span style={{ color: 'var(--secondary)', fontWeight: '700' }}>Recovery: {p.recoveryPercentage}%</span>
-                            </div>
-                            <div style={{ display: 'flex', gap: '15px', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                              <span>💥 Pain: <strong style={{ color: 'var(--accent)' }}>{p.painLevel}/10</strong></span>
-                              <span>💪 Mobility: <strong style={{ color: 'var(--secondary)' }}>{p.mobilityScore}/10</strong></span>
-                            </div>
-                            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{p.therapistNotes}</p>
+                        <div className="form-group">
+                          <label className="form-label">Instructions Description</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={newExDesc} 
+                            onChange={(e) => setNewExDesc(e.target.value)} 
+                            placeholder="Slowly lay on belly and extend elbows..." 
+                            rows="3"
+                            required
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Video URL (YouTube/Vimeo Embed)</label>
+                          <input 
+                            type="url" 
+                            className="form-input" 
+                            value={newExVideoUrl} 
+                            onChange={(e) => setNewExVideoUrl(e.target.value)} 
+                            placeholder="https://www.youtube.com/embed/5a1iV_Y4wLw" 
+                          />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Repetitions</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={newExReps} 
+                              onChange={(e) => setNewExReps(e.target.value)} 
+                              placeholder="3 sets of 10" 
+                              required 
+                            />
                           </div>
-                        ))}
-                      </div>
-                    )}
+                          <div className="form-group">
+                            <label className="form-label">Frequency</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={newExFreq} 
+                              onChange={(e) => setNewExFreq(e.target.value)} 
+                              placeholder="Daily" 
+                              required 
+                            />
+                          </div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Est. Duration (Mins)</label>
+                            <input 
+                              type="number" 
+                              className="form-input" 
+                              value={newExDuration} 
+                              onChange={(e) => setNewExDuration(e.target.value)} 
+                              required 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Difficulty</label>
+                            <select 
+                              className="form-select" 
+                              value={newExDifficulty} 
+                              onChange={(e) => setNewExDifficulty(e.target.value)}
+                            >
+                              <option value="Easy">Easy</option>
+                              <option value="Medium">Medium</option>
+                              <option value="Hard">Hard</option>
+                            </select>
+                          </div>
+                        </div>
+                        <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                          Prescribe Active Plan
+                        </button>
+                      </form>
+                    </div>
+
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Prescribed Rehabilitation Routine</h3>
+                      {patientExercises.length === 0 ? (
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No exercise plans prescribed yet.</p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                          {patientExercises.map(e => (
+                            <div key={e._id} style={{ border: '1px solid var(--border-light)', padding: '16px', borderRadius: '8px', background: 'rgba(255,255,255,0.01)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                <h4 style={{ color: 'var(--primary)' }}>{e.title}</h4>
+                                <span className="badge badge-info">{e.difficulty}</span>
+                              </div>
+                              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>{e.description}</p>
+                              <div style={{ display: 'flex', gap: '12px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                                <span>🔄 {e.repetitions}</span>
+                                <span>📅 {e.frequency}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
+
+              {patientFileTab === 'progress' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
+                  {/* RECOVERY PROGRESS STATS */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Log Recovery Progress</h3>
+                      <form onSubmit={handleAddProgressLog}>
+                        <div className="form-group">
+                          <label className="form-label">Pain Level (0 = No Pain, 10 = Severe Pain)</label>
+                          <input 
+                            type="range" 
+                            min="0" 
+                            max="10" 
+                            className="form-input"
+                            style={{ padding: '4px' }}
+                            value={newProgressPain} 
+                            onChange={(e) => setNewProgressPain(e.target.value)} 
+                            required 
+                          />
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                            <span>0 (None)</span>
+                            <span style={{ color: 'var(--accent)', fontWeight: '700' }}>Current: {newProgressPain}</span>
+                            <span>10 (Severe)</span>
+                          </div>
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Mobility Score (0 = Immobile, 10 = Full Movement)</label>
+                          <input 
+                            type="range" 
+                            min="0" 
+                            max="10" 
+                            className="form-input"
+                            style={{ padding: '4px' }}
+                            value={newProgressMobility} 
+                            onChange={(e) => setNewProgressMobility(e.target.value)} 
+                            required 
+                          />
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                            <span>0 (None)</span>
+                            <span style={{ color: 'var(--secondary)', fontWeight: '700' }}>Current: {newProgressMobility}</span>
+                            <span>10 (Full)</span>
+                          </div>
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Overall Estimated Recovery (%)</label>
+                          <input 
+                            type="number" 
+                            min="0" 
+                            max="100" 
+                            className="form-input" 
+                            value={newProgressRecovery} 
+                            onChange={(e) => setNewProgressRecovery(e.target.value)} 
+                            required 
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Therapist Progress Notes</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={newProgressNotes} 
+                            onChange={(e) => setNewProgressNotes(e.target.value)} 
+                            placeholder="Patient reported less stiffness during rotation exercises." 
+                            rows="2"
+                          />
+                        </div>
+                        <button type="submit" className="btn btn-secondary" style={{ width: '100%' }}>
+                          Log Metrics Entry
+                        </button>
+                      </form>
+                    </div>
+
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Recovery Progress Logs</h3>
+                      {patientProgress.length === 0 ? (
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No progress metrics recorded yet.</p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                          {patientProgress.map(p => (
+                            <div key={p._id} style={{ borderBottom: '1px solid var(--border-light)', paddingBottom: '12px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
+                                <strong>{new Date(p.date).toLocaleDateString()}</strong>
+                                <span style={{ color: 'var(--secondary)', fontWeight: '700' }}>Recovery: {p.recoveryPercentage}%</span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '15px', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                                <span>💥 Pain: <strong style={{ color: 'var(--accent)' }}>{p.painLevel}/10</strong></span>
+                                <span>💪 Mobility: <strong style={{ color: 'var(--secondary)' }}>{p.mobilityScore}/10</strong></span>
+                              </div>
+                              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{p.therapistNotes}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -5176,6 +6291,8 @@ export default function App() {
                           <th>Therapist</th>
                           <th>Branch</th>
                           <th>Date & Time</th>
+                          <th>Fee</th>
+                          <th>Payment</th>
                           <th>Status</th>
                           <th>Actions</th>
                         </tr>
@@ -5190,6 +6307,29 @@ export default function App() {
                               {new Date(a.date).toLocaleDateString()} at{' '}
                               {new Date(a.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </td>
+                            <td style={{ fontWeight: '600', color: 'var(--text-primary)' }}>
+                              ${a.appointmentFee || 0}
+                            </td>
+                            <td>
+                              {a.paymentStatus === 'Paid' ? (
+                                  <span className="badge badge-success">PAID ✓</span>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <span className="badge badge-danger">UNPAID</span>
+                                    {a.status === 'Scheduled' && (
+                                      <div style={{ display: 'flex', gap: '4px', marginTop: '2px' }}>
+                                        <button
+                                          className="btn btn-outline"
+                                          onClick={() => handlePayCash(a._id)}
+                                          style={{ padding: '4px 8px', fontSize: '0.7rem', minHeight: 'unset', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                        >
+                                          💵 Pay Cash
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                            </td>
                             <td>
                               <span className={`badge ${a.status === 'Completed' ? 'badge-success' : a.status === 'Cancelled' ? 'badge-danger' : a.status === 'Missed' ? 'badge-danger' : 'badge-warning'}`}>
                                 {a.status}
@@ -5197,14 +6337,25 @@ export default function App() {
                             </td>
                             <td>
                               {a.status === 'Scheduled' && (
-                                <div style={{ display: 'flex', gap: '5px' }}>
+                                <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
                                   <button 
                                     className="btn btn-secondary"
-                                    onClick={() => handleUpdateApptStatus(a._id, 'Completed')}
+                                    onClick={() => handleUpdateApptStatus(a._id, 'Checked In')}
+                                    disabled={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && !['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role)}
                                     style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                    title={a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment ? 'Check-in disabled: payment required' : ''}
                                   >
                                     Check In
                                   </button>
+                                  {a.paymentStatus === 'Unpaid' && !a.checkInApprovedWithoutPayment && ['BRANCH_ADMIN', 'CLINIC_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
+                                    <button 
+                                      className="btn btn-outline"
+                                      onClick={() => handleAuthorizeException(a._id)}
+                                      style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
+                                    >
+                                      Authorize Exception
+                                    </button>
+                                  )}
                                   <button 
                                     className="btn btn-outline"
                                     onClick={() => handleUpdateApptStatus(a._id, 'Missed')}
@@ -5277,7 +6428,7 @@ export default function App() {
                     </div>
                     <div style={{ fontSize: '0.9rem', marginBottom: '20px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '6px' }}>
                       <p><strong>Patient:</strong> {selectedRequest.patient ? selectedRequest.patient.name : 'N/A'}</p>
-                      <p><strong>Therapist:</strong> {selectedRequest.therapist ? selectedRequest.therapist.name : 'N/A'}</p>
+                      <p><strong>Therapist:</strong> {selectedRequest.therapist ? selectedRequest.therapist.name : 'N/A'} (Fee: ${selectedRequest.therapist?.appointmentFee || 0})</p>
                       <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()}</p>
                       {selectedRequest.patient?.injuryNotes && <p><strong>Diagnosis Notes:</strong> {selectedRequest.patient.injuryNotes}</p>}
                     </div>
@@ -5362,9 +6513,16 @@ export default function App() {
                         >
                           <option value="">-- Select Therapist --</option>
                           {staff.map(t => (
-                            <option key={t._id} value={t._id}>{t.name}</option>
+                            <option key={t._id} value={t._id}>
+                              {t.name} (Fee: ${t.appointmentFee || 0})
+                            </option>
                           ))}
                         </select>
+                        {newApptTherapist && (
+                          <div style={{ marginTop: '8px', fontSize: '0.85rem', color: 'var(--secondary)', fontWeight: 'bold' }}>
+                            Standard Fee: ${staff.find(t => t._id === newApptTherapist)?.appointmentFee || 0}
+                          </div>
+                        )}
                       </div>
                       {['SUPER_ADMIN', 'CLINIC_ADMIN'].includes(user.role) ? (
                         <div className="form-group">

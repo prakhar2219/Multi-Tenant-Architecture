@@ -36,6 +36,7 @@ const permissions = {
     'appointment.update',
     'billing.read',
     'billing.update',
+    'billing.pay',
     'clinic.access'
   ],
   BRANCH_ADMIN: [
@@ -50,9 +51,11 @@ const permissions = {
     'appointment.create',
     'appointment.update',
     'billing.read',
+    'billing.pay',
     'branch.access'
   ],
   THERAPIST: [
+    'branch.read',
     'patient.read',
     'patient.update',
     'appointment.read',
@@ -62,6 +65,7 @@ const permissions = {
     'therapist.access'
   ],
   RECEPTIONIST: [
+    'branch.read',
     'patient.read',
     'patient.create',
     'patient.update',
@@ -69,11 +73,15 @@ const permissions = {
     'appointment.create',
     'appointment.update',
     'billing.read',
+    'billing.update',
+    'billing.pay',
+    'user.read',
     'receptionist.access'
   ],
   PATIENT: [
     'patient.read',
     'appointment.read',
+    'billing.pay',
     'user.read'
   ]
 };

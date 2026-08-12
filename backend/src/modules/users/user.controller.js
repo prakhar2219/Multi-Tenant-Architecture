@@ -113,6 +113,16 @@ exports.updateStaff = async (req, res, next) => {
     if (resolvedBranch !== undefined) staff.branch = resolvedBranch;
     staff.phone = phone || staff.phone;
 
+    if (req.body.appointmentFee !== undefined) {
+      if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN'].includes(req.user.role)) {
+        return res.status(403).json({ success: false, error: 'Unauthorized to change appointment fee' });
+      }
+      if (staff.role !== 'THERAPIST') {
+        return res.status(400).json({ success: false, error: 'Appointment fee can only be set for therapists' });
+      }
+      staff.appointmentFee = Number(req.body.appointmentFee);
+    }
+
     await staff.save();
 
     await auditHelper.logEvent(

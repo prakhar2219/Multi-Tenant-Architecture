@@ -5,7 +5,7 @@ const User = require('../users/user.model');
 const ClinicBranch = require('../clinics/branch.model');
 
 // Helper to calculate slots availability
-const getSlotsForDate = async (therapistId, dateStr) => {
+const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
   const slots = [
     { startStr: '09:00', endStr: '09:45' },
     { startStr: '09:45', endStr: '10:30' },
@@ -77,7 +77,7 @@ exports.getAppointmentRequests = async (req, res, next) => {
 
     const requests = await AppointmentRequest.find(filter)
       .populate('patient', 'name email phone injuryNotes')
-      .populate('therapist', 'name email')
+      .populate('therapist', 'name email appointmentFee')
       .populate('branch', 'name')
       .populate('appointment')
       .sort({ createdAt: -1 });
@@ -168,6 +168,10 @@ exports.scheduleAppointmentRequest = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Access denied: Tenant clinic mismatch' });
     }
 
+    // Fetch therapist to get standard appointment fee
+    const therapistObj = await User.findById(request.therapist);
+    const fee = therapistObj ? (therapistObj.appointmentFee || 0) : 0;
+
     // Create the actual scheduled appointment
     const appointment = await Appointment.create({
       clinic: request.clinic,
@@ -176,7 +180,9 @@ exports.scheduleAppointmentRequest = async (req, res, next) => {
       therapist: request.therapist,
       date: new Date(slotStart),
       duration: 45,
-      status: 'Scheduled'
+      status: 'Scheduled',
+      appointmentFee: fee,
+      paymentStatus: 'Unpaid'
     });
 
     // Update request
@@ -246,8 +252,8 @@ exports.getTherapistAvailableDates = async (req, res, next) => {
     const availableDates = [];
     const today = new Date();
 
-    // Check next 14 days starting tomorrow
-    for (let i = 1; i <= 14; i++) {
+    // Check next 14 days starting today
+    for (let i = 0; i <= 14; i++) {
       const checkDate = new Date(today);
       checkDate.setDate(today.getDate() + i);
 
@@ -255,7 +261,7 @@ exports.getTherapistAvailableDates = async (req, res, next) => {
       if (checkDate.getDay() === 0) continue;
 
       const dateStr = checkDate.toISOString().split('T')[0];
-      const slots = await getSlotsForDate(therapistId, dateStr);
+      const slots = await getSlotsForDate(therapistId, dateStr, true);
       const hasFreeSlot = slots.some(s => s.available);
 
       if (hasFreeSlot) {
