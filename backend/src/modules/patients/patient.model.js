@@ -40,10 +40,73 @@ const patientSchema = new mongoose.Schema({
     select: false
   },
   phone: String,
+  profileImage: {
+    type: String,
+    default: ''
+  },
+  dob: {
+    type: String,
+    default: '22 Nov 2003'
+  },
+  gender: {
+    type: String,
+    default: 'Male'
+  },
+  bloodGroup: {
+    type: String,
+    default: 'O+'
+  },
+  location: {
+    type: String,
+    default: 'Gurugram, Haryana'
+  },
+  address: {
+    type: String,
+    default: 'MG Road, Gurugram, Haryana'
+  },
+  city: {
+    type: String,
+    default: 'Gurugram'
+  },
+  stateVal: {
+    type: String,
+    default: 'Haryana'
+  },
+  pinCode: {
+    type: String,
+    default: '122001'
+  },
+  country: {
+    type: String,
+    default: 'India'
+  },
+  patientId: String,
   emergencyContact: {
     name: String,
     phone: String,
     relationship: String
+  },
+  emergencyContacts: {
+    type: [{
+      name: String,
+      phone: String,
+      relationship: String,
+      email: String,
+      address: String,
+      isPrimary: { type: Boolean, default: false }
+    }],
+    default: []
+  },
+  notificationPreferences: {
+    apptReminders: { type: Boolean, default: true },
+    medicalUpdates: { type: Boolean, default: true },
+    invoices: { type: Boolean, default: true },
+    reminders: { type: Boolean, default: true },
+    promotions: { type: Boolean, default: false },
+    systemUpdates: { type: Boolean, default: true },
+    smsAlerts: { type: Boolean, default: true },
+    emailAlerts: { type: Boolean, default: true },
+    pushAlerts: { type: Boolean, default: true }
   },
   medicalHistory: [medicalConditionSchema],
   injuryNotes: String,
@@ -63,6 +126,30 @@ const patientSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  smoking: {
+    type: String,
+    default: 'Non-smoker'
+  },
+  alcohol: {
+    type: String,
+    default: 'Occasionally'
+  },
+  height: {
+    type: String,
+    default: '175 cm'
+  },
+  weight: {
+    type: String,
+    default: '78 kg'
+  },
+  pastSurgeries: {
+    type: String,
+    default: 'None'
+  },
+  medicalConditions: {
+    type: String,
+    default: 'Hypertension, Type 2 Diabetes'
+  },
   medicalDocuments: [{
     title: { type: String, required: true },
     url: { type: String, required: true },
@@ -71,8 +158,10 @@ const patientSchema = new mongoose.Schema({
   treatmentPlan: {
     condition: { type: String, default: '' },
     goals: { type: String, default: '' },
+    approach: { type: String, default: '' },
     frequency: { type: String, default: '' },
     duration: { type: String, default: '' },
+    plannedSessions: { type: Number, default: 12 },
     status: { type: String, enum: ['Active', 'Completed', 'None'], default: 'None' }
   },
   status: {
@@ -92,8 +181,11 @@ patientSchema.index({ clinic: 1, primaryBranch: 1 });
 
 // Encrypt password using bcrypt
 patientSchema.pre('save', async function (next) {
+  if (!this.patientId) {
+    this.patientId = 'PT' + Math.floor(100000 + Math.random() * 900000);
+  }
   if (!this.isModified('password')) {
-    next();
+    return next();
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);

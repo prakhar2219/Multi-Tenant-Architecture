@@ -169,6 +169,12 @@ exports.loginPatient = async (req, res, next) => {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
 
+    if (!patient.patientId) {
+      const generatedId = 'PT' + Math.floor(100000 + Math.random() * 900000);
+      await Patient.updateOne({ _id: patient._id }, { $set: { patientId: generatedId } });
+      patient.patientId = generatedId;
+    }
+
     const token = signToken(patient._id);
 
     res.status(200).json({
@@ -178,7 +184,34 @@ exports.loginPatient = async (req, res, next) => {
         id: patient._id,
         name: patient.name,
         email: patient.email,
+        phoneNumber: patient.phone || '+91 98765 43210',
+        dob: patient.dob || '22 Nov 2003',
+        gender: patient.gender || 'Male',
+        bloodGroup: patient.bloodGroup || 'O+',
+        location: patient.location || 'Gurugram, Haryana',
+        address: patient.address || 'MG Road, Gurugram, Haryana',
+        city: patient.city || 'Gurugram',
+        stateVal: patient.stateVal || 'Haryana',
+        pinCode: patient.pinCode || '122001',
+        country: patient.country || 'India',
+        patientId: patient.patientId || 'PT123456',
+        profileImage: patient.profileImage || '',
+        emergencyContact: patient.emergencyContact || { name: '', phone: '', relationship: '' },
+        notificationPreferences: patient.notificationPreferences || {
+          apptReminders: true,
+          medicalUpdates: true,
+          invoices: true,
+          smsAlerts: true,
+          emailAlerts: true,
+          pushAlerts: true
+        },
+        createdAt: patient.createdAt,
         role: 'PATIENT',
+        allergies: patient.allergies,
+        currentMedications: patient.currentMedications,
+        previousInjuries: patient.previousInjuries,
+        treatmentPlan: patient.treatmentPlan,
+        medicalDocuments: patient.medicalDocuments,
         clinic: {
           id: clinic._id,
           name: clinic.name,
@@ -227,11 +260,44 @@ exports.getMe = async (req, res, next) => {
       userRole = staff.role;
     } else if (req.user.userType === 'patient') {
       const patient = await Patient.findById(req.user.id).populate('clinic').populate('primaryBranch');
+      
+      if (!patient.patientId) {
+        const generatedId = 'PT' + Math.floor(100000 + Math.random() * 900000);
+        await Patient.updateOne({ _id: patient._id }, { $set: { patientId: generatedId } });
+        patient.patientId = generatedId;
+      }
       userObj = {
         id: patient._id,
         name: patient.name,
         email: patient.email,
-        role: 'PATIENT'
+        phoneNumber: patient.phone || '+91 98765 43210',
+        dob: patient.dob || '22 Nov 2003',
+        gender: patient.gender || 'Male',
+        bloodGroup: patient.bloodGroup || 'O+',
+        location: patient.location || 'Gurugram, Haryana',
+        address: patient.address || 'MG Road, Gurugram, Haryana',
+        city: patient.city || 'Gurugram',
+        stateVal: patient.stateVal || 'Haryana',
+        pinCode: patient.pinCode || '122001',
+        country: patient.country || 'India',
+        patientId: patient.patientId || 'PT123456',
+        profileImage: patient.profileImage || '',
+        emergencyContact: patient.emergencyContact || { name: '', phone: '', relationship: '' },
+        notificationPreferences: patient.notificationPreferences || {
+          apptReminders: true,
+          medicalUpdates: true,
+          invoices: true,
+          smsAlerts: true,
+          emailAlerts: true,
+          pushAlerts: true
+        },
+        createdAt: patient.createdAt,
+        role: 'PATIENT',
+        allergies: patient.allergies,
+        currentMedications: patient.currentMedications,
+        previousInjuries: patient.previousInjuries,
+        treatmentPlan: patient.treatmentPlan,
+        medicalDocuments: patient.medicalDocuments,
       };
       clinicObj = patient.clinic ? {
         id: patient.clinic._id,

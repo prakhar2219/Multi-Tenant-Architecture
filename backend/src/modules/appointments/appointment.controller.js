@@ -34,7 +34,7 @@ exports.getAppointments = async (req, res, next) => {
 
     const appointments = await Appointment.find(filter)
       .populate('patient', 'name email phone')
-      .populate('therapist', 'name role')
+      .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name')
       .sort({ date: 1 });
 
@@ -54,7 +54,7 @@ exports.getMyAppointments = async (req, res, next) => {
     }
 
     const appointments = await Appointment.find({ patient: req.user.id })
-      .populate('therapist', 'name email')
+      .populate('therapist', 'name email appointmentFee')
       .populate('branch', 'name address')
       .sort({ date: 1 });
 
@@ -109,7 +109,7 @@ exports.createAppointment = async (req, res, next) => {
 
     const populated = await Appointment.findById(appointment._id)
       .populate('patient', 'name email phone')
-      .populate('therapist', 'name role')
+      .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name');
 
     res.status(201).json({ success: true, data: populated });
@@ -179,7 +179,7 @@ exports.updateAppointment = async (req, res, next) => {
       runValidators: true
     })
       .populate('patient', 'name email phone')
-      .populate('therapist', 'name role')
+      .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name');
 
     res.status(200).json({ success: true, data: appointment });

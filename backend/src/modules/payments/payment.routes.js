@@ -5,8 +5,8 @@ const {
   createPayment,
   updatePaymentStatus,
   payCash,
-  createRazorpayOrder,
-  verifyRazorpayPayment
+  createStripeCheckoutSession,
+  verifyStripePayment
 } = require('./payment.controller');
 const { protect } = require('../../middleware/auth.middleware');
 const { authorize } = require('../../middleware/authorization.middleware');
@@ -22,11 +22,11 @@ router.route('/my-payments')
 router.route('/cash')
   .post(authorize('billing.update'), enforceTenant, payCash);
 
-router.route('/razorpay/order')
-  .post(authorize('billing.pay'), enforceTenant, createRazorpayOrder);
+router.route('/stripe/checkout')
+  .post(authorize('billing.pay'), enforceTenant, createStripeCheckoutSession);
 
-router.route('/razorpay/verify')
-  .post(authorize('billing.pay'), enforceTenant, verifyRazorpayPayment);
+router.route('/stripe/verify')
+  .post(authorize('billing.pay'), enforceTenant, verifyStripePayment);
 
 router.route('/')
   .get(authorize('billing.read'), enforceTenant, getPayments)

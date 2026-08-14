@@ -39,6 +39,19 @@ export default function App() {
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [patientProgress, setPatientProgress] = useState([]);
   const [patientExercises, setPatientExercises] = useState([]);
+  const [patientPrescriptions, setPatientPrescriptions] = useState([]);
+  
+  // Prescription Form edit states
+  const [prescTitle, setPrescTitle] = useState('');
+  const [prescDuration, setPrescDuration] = useState('');
+  const [prescStatus, setPrescStatus] = useState('Active');
+  const [prescNotes, setPrescNotes] = useState('');
+  const [prescDocUrl, setPrescDocUrl] = useState('');
+  const [prescUploadFile, setPrescUploadFile] = useState(null);
+  const [prescMedications, setPrescMedications] = useState([
+    { name: '', dosage: '', frequency: '', duration: '', instructions: '' }
+  ]);
+
   const [selectedBranchId, setSelectedBranchId] = useState('');
 
   // Appointment Request States
@@ -51,6 +64,7 @@ export default function App() {
 
   // Active Session Conduct State
   const [activeConductAppointmentId, setActiveConductAppointmentId] = useState(null);
+  const [sessionStep, setSessionStep] = useState(1);
   const [activeSessionNotes, setActiveSessionNotes] = useState('');
   const [therapistApptSubTab, setTherapistApptSubTab] = useState('today');
 
@@ -65,6 +79,8 @@ export default function App() {
   const [activeFollowUpRequired, setActiveFollowUpRequired] = useState('No');
   const [activeFollowUpRecommended, setActiveFollowUpRecommended] = useState('');
   const [activeNextVisit, setActiveNextVisit] = useState('');
+  const [activeAffectedArea, setActiveAffectedArea] = useState('');
+  const [activePatientResponse, setActivePatientResponse] = useState('');
 
   // Patient Clinical profile / treatment plan edit states
   const [patientFileTab, setPatientFileTab] = useState('clinical');
@@ -72,13 +88,22 @@ export default function App() {
   const [patientMedications, setPatientMedications] = useState('');
   const [patientInjuries, setPatientInjuries] = useState('');
   const [patientClinicalInfo, setPatientClinicalInfo] = useState('');
+  const [patientSmoking, setPatientSmoking] = useState('Non-smoker');
+  const [patientAlcohol, setPatientAlcohol] = useState('Occasionally');
+  const [patientHeight, setPatientHeight] = useState('175 cm');
+  const [patientWeight, setPatientWeight] = useState('78 kg');
+  const [patientSurgeries, setPatientSurgeries] = useState('None');
+  const [patientMedicalConditions, setPatientMedicalConditions] = useState('Hypertension, Type 2 Diabetes');
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newDocUrl, setNewDocUrl] = useState('');
+  const [docUploadFile, setDocUploadFile] = useState(null);
   const [planCondition, setPlanCondition] = useState('');
   const [planGoals, setPlanGoals] = useState('');
+  const [planApproach, setPlanApproach] = useState('');
   const [planFrequency, setPlanFrequency] = useState('');
   const [planDuration, setPlanDuration] = useState('');
   const [planStatus, setPlanStatus] = useState('None');
+  const [planPlannedSessions, setPlanPlannedSessions] = useState(12);
 
   // Super Admin Specific States
   const [saKPIs, setSaKPIs] = useState(null);
@@ -343,9 +368,13 @@ export default function App() {
 
   const apiFetch = async (endpoint, options = {}) => {
     const headers = {
-      'Content-Type': 'application/json',
       ...options.headers,
     };
+    if (options.body && !(options.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    } else if (!options.body) {
+      headers['Content-Type'] = 'application/json';
+    }
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
@@ -359,6 +388,47 @@ export default function App() {
     }
     return json;
   };
+
+  // Handle Stripe Checkout Redirect Callbacks
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutStatus = params.get('checkout-status');
+    const sessionId = params.get('session_id');
+    const appointmentId = params.get('appointment_id');
+
+    if (checkoutStatus === 'success' && sessionId && appointmentId) {
+      const verifyStripe = async () => {
+        try {
+          await apiFetch('/payments/stripe/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+              appointmentId,
+              sessionId
+            })
+          });
+          showToast('Payment verified successfully!');
+          // Clear query params from URL
+          window.history.replaceState({}, document.title, window.location.pathname);
+          // Refresh appointments data
+          if (user) {
+            const res = await apiFetch('/payments');
+            setPayments(res.data);
+            if (user.role === 'CLINIC_ADMIN' || user.role === 'BRANCH_ADMIN') {
+              fetchClinicAdminData();
+            } else if (user.role === 'RECEPTIONIST') {
+              fetchReceptionistData();
+            }
+          }
+        } catch (err) {
+          showToast(`Stripe Verification Failed: ${err.message}`);
+        }
+      };
+      verifyStripe();
+    } else if (checkoutStatus === 'cancel') {
+      showToast('Payment cancelled by user');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [user]);
 
   const fetchUser = async () => {
     try {
@@ -1321,26 +1391,37 @@ export default function App() {
     }
   };
 
+
   const handleViewPatientDetails = async (patient) => {
     try {
       const prg = await apiFetch(`/patients/${patient._id}/progress`);
       const ex = await apiFetch(`/exercises?patient=${patient._id}`);
+      const pres = await apiFetch(`/prescriptions?patient=${patient._id}`);
       const freshRes = await apiFetch(`/patients/${patient._id}`);
       const freshPatient = freshRes.data;
 
       setSelectedPatient(freshPatient);
       setPatientProgress(prg.data);
       setPatientExercises(ex.data);
+      setPatientPrescriptions(pres.data || []);
 
       setPatientAllergies(freshPatient.allergies || '');
       setPatientMedications(freshPatient.currentMedications || '');
       setPatientInjuries(freshPatient.previousInjuries || '');
       setPatientClinicalInfo(freshPatient.relevantClinicalInfo || '');
+      setPatientSmoking(freshPatient.smoking || 'Non-smoker');
+      setPatientAlcohol(freshPatient.alcohol || 'Occasionally');
+      setPatientHeight(freshPatient.height || '175 cm');
+      setPatientWeight(freshPatient.weight || '78 kg');
+      setPatientSurgeries(freshPatient.pastSurgeries || 'None');
+      setPatientMedicalConditions(freshPatient.medicalConditions || 'Hypertension, Type 2 Diabetes');
       setPlanCondition(freshPatient.treatmentPlan?.condition || '');
       setPlanGoals(freshPatient.treatmentPlan?.goals || '');
+      setPlanApproach(freshPatient.treatmentPlan?.approach || '');
       setPlanFrequency(freshPatient.treatmentPlan?.frequency || '');
       setPlanDuration(freshPatient.treatmentPlan?.duration || '');
       setPlanStatus(freshPatient.treatmentPlan?.status || 'None');
+      setPlanPlannedSessions(freshPatient.treatmentPlan?.plannedSessions || 12);
 
       setPatientFileTab('clinical');
       setCurrentView('patient-details');
@@ -1358,7 +1439,13 @@ export default function App() {
           allergies: patientAllergies,
           currentMedications: patientMedications,
           previousInjuries: patientInjuries,
-          relevantClinicalInfo: patientClinicalInfo
+          relevantClinicalInfo: patientClinicalInfo,
+          smoking: patientSmoking,
+          alcohol: patientAlcohol,
+          height: patientHeight,
+          weight: patientWeight,
+          pastSurgeries: patientSurgeries,
+          medicalConditions: patientMedicalConditions
         })
       });
       setSelectedPatient(res.data);
@@ -1377,8 +1464,10 @@ export default function App() {
           treatmentPlan: {
             condition: planCondition,
             goals: planGoals,
+            approach: planApproach,
             frequency: planFrequency,
             duration: planDuration,
+            plannedSessions: Number(planPlannedSessions),
             status: planStatus
           }
         })
@@ -1393,7 +1482,29 @@ export default function App() {
   const handleAddMedicalDoc = async (e) => {
     e.preventDefault();
     try {
-      const newDocs = [...(selectedPatient.medicalDocuments || []), { title: newDocTitle, url: newDocUrl }];
+      let finalUrl = newDocUrl;
+
+      if (docUploadFile) {
+        const formData = new FormData();
+        formData.append('document', docUploadFile);
+        
+        const uploadRes = await apiFetch('/patients/upload-document', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (uploadRes && uploadRes.url) {
+          finalUrl = uploadRes.url;
+        } else {
+          throw new Error('Upload failed: Did not return file URL');
+        }
+      }
+
+      if (!finalUrl) {
+        throw new Error('Please enter a document URL or select a file to upload');
+      }
+
+      const newDocs = [...(selectedPatient.medicalDocuments || []), { title: newDocTitle, url: finalUrl }];
       const res = await apiFetch(`/patients/${selectedPatient._id}`, {
         method: 'PUT',
         body: JSON.stringify({ medicalDocuments: newDocs })
@@ -1402,6 +1513,126 @@ export default function App() {
       showToast('Medical Document added successfully');
       setNewDocTitle('');
       setNewDocUrl('');
+      setDocUploadFile(null);
+      
+      // Clear file inputs on page
+      const fileInput1 = document.getElementById('manual-doc-file-input');
+      if (fileInput1) fileInput1.value = '';
+      const fileInput2 = document.getElementById('session-doc-file-input');
+      if (fileInput2) fileInput2.value = '';
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleAddPrescriptionMedication = () => {
+    setPrescMedications([
+      ...prescMedications,
+      { name: '', dosage: '', frequency: '', duration: '', instructions: '' }
+    ]);
+  };
+
+  const handleRemovePrescriptionMedication = (index) => {
+    setPrescMedications(prescMedications.filter((_, idx) => idx !== index));
+  };
+
+  const handlePrescriptionMedicationChange = (index, field, value) => {
+    const updated = prescMedications.map((item, idx) => {
+      if (idx === index) {
+        return { ...item, [field]: value };
+      }
+      return item;
+    });
+    setPrescMedications(updated);
+  };
+
+  const handleSavePrescription = async (e) => {
+    e.preventDefault();
+    if (!prescTitle.trim()) {
+      showToast('Please enter a prescription title');
+      return;
+    }
+    if (prescMedications.length === 0 || prescMedications.some(m => !m.name.trim())) {
+      showToast('Please specify at least one medication/recommendation name');
+      return;
+    }
+
+    try {
+      let finalUrl = prescDocUrl;
+
+      // Handle document file upload if selected
+      if (prescUploadFile) {
+        const formData = new FormData();
+        formData.append('document', prescUploadFile);
+        
+        const uploadRes = await apiFetch('/patients/upload-document', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (uploadRes && uploadRes.url) {
+          finalUrl = uploadRes.url;
+        }
+      }
+
+      const payload = {
+        patient: selectedPatient._id,
+        title: prescTitle,
+        duration: prescDuration,
+        status: prescStatus,
+        notes: prescNotes,
+        documentUrl: finalUrl,
+        medications: prescMedications
+      };
+
+      const res = await apiFetch('/prescriptions', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      setPatientPrescriptions([res.data, ...patientPrescriptions]);
+      showToast('Prescription saved successfully');
+      
+      // Clear form
+      setPrescTitle('');
+      setPrescDuration('');
+      setPrescStatus('Active');
+      setPrescNotes('');
+      setPrescDocUrl('');
+      setPrescUploadFile(null);
+      setPrescMedications([{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
+
+      const fileInput = document.getElementById('prescription-doc-file-input');
+      if (fileInput) fileInput.value = '';
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleDeletePrescription = async (prescriptionId) => {
+    if (!window.confirm('Are you sure you want to delete this prescription/recommendation?')) {
+      return;
+    }
+    try {
+      await apiFetch(`/prescriptions/${prescriptionId}`, {
+        method: 'DELETE'
+      });
+      setPatientPrescriptions(patientPrescriptions.filter(p => p._id !== prescriptionId));
+      showToast('Prescription deleted successfully');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleTogglePrescriptionStatus = async (prescription) => {
+    const newStatus = prescription.status === 'Active' ? 'Completed' : 'Active';
+    try {
+      const res = await apiFetch(`/prescriptions/${prescription._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: newStatus })
+      });
+      setPatientPrescriptions(patientPrescriptions.map(p => p._id === prescription._id ? res.data : p));
+      showToast(`Prescription status marked as ${newStatus}`);
     } catch (err) {
       showToast(err.message);
     }
@@ -1557,11 +1788,13 @@ export default function App() {
       const compiledNotes = `
 [ASSESSMENT]
 Complaint: ${activeComplaint || 'None'}
+Affected Area: ${activeAffectedArea || 'None'}
 Patient Reports: ${activePatientReports || 'None'}
 Clinical Assessment: ${activeAssessmentNotes || 'None'}
 
 [TREATMENT]
 Provided: ${activeTreatmentProvided || 'None'}
+Patient Response: ${activePatientResponse || 'None'}
 Notes: ${activeTreatmentNotes || 'None'}
 
 [FOLLOW-UP]
@@ -1573,6 +1806,19 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       await apiFetch(`/appointments/${activeConductAppointmentId}`, {
         method: 'PUT',
         body: JSON.stringify({ status: 'Completed', notes: compiledNotes })
+      });
+
+      // Create Visit record automatically
+      await apiFetch('/visits', {
+        method: 'POST',
+        body: JSON.stringify({
+          appointmentId: activeConductAppointmentId,
+          bodyArea: activeAffectedArea,
+          clinicalAssessment: activeAssessmentNotes || activeComplaint,
+          treatmentProvided: activeTreatmentProvided,
+          followUp: activeFollowUpRecommended || activeNextVisit,
+          finalNotes: `Treatment provided: ${activeTreatmentProvided || 'General PT'}. Notes: ${activeTreatmentNotes || 'N/A'}`
+        })
       });
 
       // Post progress metrics automatically
@@ -1589,6 +1835,8 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       showToast('Active session completed and logged successfully!');
       setActiveConductAppointmentId(null);
       setActiveComplaint('');
+      setActiveAffectedArea('');
+      setActivePatientResponse('');
       setActivePainLevel(5);
       setActiveMobilityScore(5);
       setActiveRecoveryPercentage(50);
@@ -1672,93 +1920,21 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
 
   const handlePayOnline = async (apptId) => {
     try {
-      const loadRzp = () => {
-        return new Promise((resolve) => {
-          if (window.Razorpay) {
-            resolve(true);
-            return;
-          }
-          const script = document.createElement('script');
-          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-          script.onload = () => resolve(true);
-          script.onerror = () => resolve(false);
-          document.body.appendChild(script);
-        });
-      };
-
-      const loaded = await loadRzp();
-      if (!loaded) {
-        showToast('Failed to load Razorpay SDK. Please check your network.');
-        return;
-      }
-
-      const res = await apiFetch('/payments/razorpay/order', {
+      const currentUrl = window.location.origin + window.location.pathname;
+      const res = await apiFetch('/payments/stripe/checkout', {
         method: 'POST',
-        body: JSON.stringify({ appointmentId: apptId })
+        body: JSON.stringify({
+          appointmentId: apptId,
+          successUrl: `${currentUrl}?checkout-status=success&session_id={CHECKOUT_SESSION_ID}&appointment_id=${apptId}`,
+          cancelUrl: `${currentUrl}?checkout-status=cancel`
+        })
       });
 
-      if (res.orderId.startsWith('order_mock_')) {
-        const simulatePay = confirm(
-          `Razorpay Simulation Mode:\nOrder ID: ${res.orderId}\nAmount: ${res.amount / 100} INR\n\nClick OK to simulate successful online payment, or Cancel to fail.`
-        );
-        if (simulatePay) {
-          await apiFetch('/payments/razorpay/verify', {
-            method: 'POST',
-            body: JSON.stringify({
-              appointmentId: apptId,
-              razorpay_payment_id: `pay_mock_${Date.now().toString().slice(-6)}`,
-              razorpay_order_id: res.orderId,
-              razorpay_signature: 'mock_signature'
-            })
-          });
-          setAppointments(appointments.map(a => a._id === apptId ? { ...a, paymentStatus: 'Paid' } : a));
-          const py = await apiFetch('/payments');
-          setPayments(py.data);
-          showToast('Payment verified successfully (Simulated)');
-        } else {
-          showToast('Payment simulation cancelled');
-        }
-        return;
+      if (res.checkoutUrl) {
+        window.location.href = res.checkoutUrl;
+      } else {
+        showToast('Failed to generate checkout session url');
       }
-
-      const options = {
-        key: res.keyId,
-        amount: res.amount,
-        currency: res.currency,
-        name: 'Aura Healthcare',
-        description: 'Standard Appointment Fee',
-        order_id: res.orderId,
-        handler: async function (response) {
-          try {
-            await apiFetch('/payments/razorpay/verify', {
-              method: 'POST',
-              body: JSON.stringify({
-                appointmentId: apptId,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_signature: response.razorpay_signature
-              })
-            });
-            setAppointments(appointments.map(a => a._id === apptId ? { ...a, paymentStatus: 'Paid' } : a));
-            const py = await apiFetch('/payments');
-            setPayments(py.data);
-            showToast('Payment successful & verified!');
-          } catch (err) {
-            showToast(err.message);
-          }
-        },
-        prefill: {
-          name: '',
-          email: '',
-          contact: ''
-        },
-        theme: {
-          color: '#6366F1'
-        }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
     } catch (err) {
       showToast(err.message);
     }
@@ -1815,7 +1991,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', padding: '20px' }}>
         <div className="glass-panel" style={{ width: '100%', maxWidth: '480px', padding: '40px' }}>
           <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-            <h1 style={{ fontSize: '2.2rem', marginBottom: '8px', color: 'var(--primary)' }}>Aura Healthcare</h1>
+            <h1 style={{ fontSize: '2.2rem', marginBottom: '8px', color: 'var(--primary)' }}>CareStack</h1>
             <p style={{ color: 'var(--text-secondary)' }}>Multi-Tenant Clinic Management Platform</p>
           </div>
 
@@ -1976,7 +2152,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       <aside className="glass-panel" style={{ width: '260px', borderRadius: '0', borderLeft: 'none', borderTop: 'none', borderBottom: 'none', padding: '30px 20px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ marginBottom: '40px' }}>
           <h2 style={{ fontSize: '1.4rem', color: 'white', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ color: 'var(--primary)' }}>✦</span> Aura Panel
+            <span style={{ color: 'var(--primary)' }}>✦</span> CareStack Panel
           </h2>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px', letterSpacing: '0.05em' }}>
             {user.role} Dashboard
@@ -2356,7 +2532,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
           <div style={{ display: 'flex', alignItems: 'center', gap: '30px' }}>
             <div>
               <h3 style={{ fontSize: '1.15rem' }}>
-                {user.clinic ? user.clinic.name : 'Aura platform'}
+                {user.clinic ? user.clinic.name : 'CareStack platform'}
               </h3>
               {user.clinic && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
@@ -2538,6 +2714,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                                       onClick={() => {
                                         handleViewPatientDetails(a.patient);
                                         setActiveConductAppointmentId(a._id);
+                                        setSessionStep(1);
                                         setActiveSessionNotes('');
                                       }}
                                       style={{ padding: '4px 8px', fontSize: '0.75rem' }}
@@ -3685,7 +3862,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                         <div style={{ fontSize: '0.9rem', marginBottom: '20px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '6px' }}>
                           <p><strong>Patient:</strong> {selectedRequest.patient ? selectedRequest.patient.name : 'N/A'}</p>
                           <p><strong>Therapist:</strong> {selectedRequest.therapist ? selectedRequest.therapist.name : 'N/A'}</p>
-                          <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()}</p>
+                          <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()} at {new Date(selectedRequest.requestedDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                           {selectedRequest.patient?.injuryNotes && <p><strong>Diagnosis Notes:</strong> {selectedRequest.patient.injuryNotes}</p>}
                         </div>
 
@@ -3915,6 +4092,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                                     onClick={() => {
                                       handleViewPatientDetails(a.patient);
                                       setActiveConductAppointmentId(a._id);
+                                      setSessionStep(1);
                                       setActiveSessionNotes('');
                                     }}
                                     style={{ padding: '4px 8px', fontSize: '0.75rem' }}
@@ -5643,26 +5821,271 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
 
               {activeConductAppointmentId && (
                 <div className="glass-panel" style={{ padding: '30px', border: '2px solid var(--secondary)', marginBottom: '30px' }}>
-                  <h3 style={{ color: 'var(--secondary)', marginBottom: '20px' }}>⚡ Clinical Session Workspace: Active Consultation</h3>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px' }}>
+                    <h3 style={{ color: 'var(--secondary)', margin: 0 }}>⚡ Clinical Session Workspace: Active Consultation</h3>
+                    <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 'bold' }}>Step {sessionStep} of 7</span>
+                  </div>
+
+                  {/* Horizontal Stepper Bar */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', gap: '8px', overflowX: 'auto', paddingBottom: '10px' }}>
+                    {[
+                      { step: 1, label: 'Clinical Profile' },
+                      { step: 2, label: 'Clinical Assessment' },
+                      { step: 3, label: 'Treatment Provided' },
+                      { step: 4, label: 'Treatment Plan' },
+                      { step: 5, label: 'Assign Exercises' },
+                      { step: 6, label: 'Follow Up' },
+                      { step: 7, label: 'Final Notes' }
+                    ].map((s) => {
+                      const isActive = sessionStep === s.step;
+                      const isCompleted = sessionStep > s.step;
+                      return (
+                        <div key={s.step} style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: '110px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setSessionStep(s.step)}
+                            style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '16px',
+                              backgroundColor: isActive ? 'var(--secondary)' : (isCompleted ? 'var(--primary)' : 'rgba(255,255,255,0.05)'),
+                              color: '#ffffff',
+                              border: 'none',
+                              fontWeight: 'bold',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                              marginRight: '8px',
+                              transition: 'all 0.2s'
+                            }}
+                          >
+                            {isCompleted ? '✓' : s.step}
+                          </button>
+                          <span style={{ 
+                            fontSize: '0.8rem', 
+                            color: isActive ? 'var(--secondary)' : (isCompleted ? 'var(--text)' : 'var(--text-secondary)'),
+                            fontWeight: isActive ? 'bold' : 'normal',
+                            whiteSpace: 'nowrap'
+                          }}>
+                            {s.label}
+                          </span>
+                          {s.step < 7 && (
+                            <div style={{ 
+                              flex: 1, 
+                              height: '2px', 
+                              backgroundColor: isCompleted ? 'var(--primary)' : 'rgba(255,255,255,0.1)', 
+                              marginLeft: '8px',
+                              minWidth: '15px'
+                            }} />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
                   <form onSubmit={handleCompleteActiveSession}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '25px' }}>
-                      {/* COLUMN 1: ASSESSMENT */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>1. Clinical Assessment</h4>
+                    {/* STEP 1: CLINICAL PROFILE */}
+                    {sessionStep === 1 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>1. Clinical Profile & Medical Documents</h4>
                         
-                        <div className="form-group">
-                          <label className="form-label">Current Complaint / Reason</label>
-                          <input 
-                            type="text" 
-                            className="form-input" 
-                            value={activeComplaint} 
-                            onChange={(e) => setActiveComplaint(e.target.value)} 
-                            placeholder="e.g. Lower back pain, shoulder stiffness" 
-                            required 
-                          />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
+                          {/* Column 1: Clinical Profile Info */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            <div className="form-group">
+                              <label className="form-label">Allergies</label>
+                              <textarea 
+                                className="form-textarea" 
+                                value={patientAllergies} 
+                                onChange={(e) => setPatientAllergies(e.target.value)} 
+                                placeholder="e.g. Penicillin, Latex" 
+                                rows="2"
+                              />
+                            </div>
+                            <div className="form-group">
+                              <label className="form-label">Current Medications</label>
+                              <textarea 
+                                className="form-textarea" 
+                                value={patientMedications} 
+                                onChange={(e) => setPatientMedications(e.target.value)} 
+                                placeholder="e.g. Ibuprofen 400mg as needed" 
+                                rows="2"
+                              />
+                            </div>
+                            <div className="form-group">
+                              <label className="form-label">Previous Injuries</label>
+                              <textarea 
+                                className="form-textarea" 
+                                value={patientInjuries} 
+                                onChange={(e) => setPatientInjuries(e.target.value)} 
+                                placeholder="e.g. ACL reconstruction 2022" 
+                                rows="2"
+                              />
+                            </div>
+                            <div className="form-group">
+                              <label className="form-label">Relevant Clinical Information</label>
+                              <textarea 
+                                className="form-textarea" 
+                                value={patientClinicalInfo} 
+                                onChange={(e) => setPatientClinicalInfo(e.target.value)} 
+                                placeholder="e.g. Hypertension controlled with medication" 
+                                rows="2"
+                              />
+                            </div>
+                            <button 
+                              type="button" 
+                              className="btn btn-primary" 
+                              onClick={handleSaveClinicalProfile}
+                              style={{ width: '100%', marginTop: '10px' }}
+                            >
+                              Save Clinical Profile
+                            </button>
+                          </div>
+
+                          {/* Column 2: Medical Documents */}
+                          <div className="glass-panel" style={{ padding: '24px', backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                            <h5 style={{ marginBottom: '15px', color: 'var(--secondary)' }}>Clinical Documents</h5>
+                            
+                            <div style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-light)', paddingBottom: '20px' }}>
+                              <div className="form-group" style={{ marginBottom: '12px' }}>
+                                <label className="form-label">Document Title</label>
+                                <input 
+                                  type="text" 
+                                  className="form-input" 
+                                  value={newDocTitle} 
+                                  onChange={(e) => setNewDocTitle(e.target.value)} 
+                                  placeholder="e.g. Lumbar X-Ray Report" 
+                                />
+                              </div>
+                              <div className="form-group" style={{ marginBottom: '12px' }}>
+                                <label className="form-label">Document URL</label>
+                                <input 
+                                  type="url" 
+                                  className="form-input" 
+                                  value={newDocUrl} 
+                                  onChange={(e) => {
+                                    setNewDocUrl(e.target.value);
+                                    if (e.target.value) {
+                                      setDocUploadFile(null);
+                                      const fileInput = document.getElementById('session-doc-file-input');
+                                      if (fileInput) fileInput.value = '';
+                                    }
+                                  }} 
+                                  placeholder="e.g. https://example.com/reports/xray.pdf" 
+                                  disabled={!!docUploadFile}
+                                />
+                              </div>
+
+                              <div style={{ textAlign: 'center', margin: '8px 0', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                                — OR —
+                              </div>
+
+                              <div className="form-group" style={{ marginBottom: '12px' }}>
+                                <label className="form-label">Upload Document File</label>
+                                <input 
+                                  id="session-doc-file-input"
+                                  type="file" 
+                                  className="form-input" 
+                                  onChange={(e) => {
+                                    if (e.target.files && e.target.files[0]) {
+                                      setDocUploadFile(e.target.files[0]);
+                                      setNewDocUrl('');
+                                    } else {
+                                      setDocUploadFile(null);
+                                    }
+                                  }} 
+                                  disabled={!!newDocUrl}
+                                />
+                              </div>
+
+                              <button 
+                                type="button" 
+                                className="btn btn-outline" 
+                                style={{ width: '100%', marginTop: '10px' }}
+                                onClick={handleAddMedicalDoc}
+                              >
+                                + Save Clinical Document
+                              </button>
+                            </div>
+
+                            {(!selectedPatient.medicalDocuments || selectedPatient.medicalDocuments.length === 0) ? (
+                              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', fontStyle: 'italic' }}>No documents uploaded yet.</p>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '200px', overflowY: 'auto' }}>
+                                {selectedPatient.medicalDocuments.map((doc, idx) => (
+                                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'rgba(0,0,0,0.1)' }}>
+                                    <div style={{ flex: 1, marginRight: '8px', overflow: 'hidden' }}>
+                                      <strong style={{ fontSize: '0.85rem', color: 'var(--text)' }} title={doc.title}>{doc.title}</strong>
+                                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                        {doc.url}
+                                      </div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                      <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                                        View
+                                      </a>
+                                      <button 
+                                        type="button" 
+                                        className="btn btn-outline" 
+                                        style={{ color: '#EF4444', borderColor: '#EF4444', padding: '4px 8px', fontSize: '0.75rem' }}
+                                        onClick={async () => {
+                                          try {
+                                            const updatedDocs = selectedPatient.medicalDocuments.filter((_, dIdx) => dIdx !== idx);
+                                            const res = await apiFetch(`/patients/${selectedPatient._id}`, {
+                                              method: 'PUT',
+                                              body: JSON.stringify({ medicalDocuments: updatedDocs })
+                                            });
+                                            setSelectedPatient(res.data);
+                                            showToast('Document deleted');
+                                          } catch (err) {
+                                            showToast(err.message);
+                                          }
+                                        }}
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* STEP 2: CLINICAL ASSESSMENT */}
+                    {sessionStep === 2 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>2. Clinical Assessment</h4>
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Current Complaint / Reason</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={activeComplaint} 
+                              onChange={(e) => setActiveComplaint(e.target.value)} 
+                              placeholder="e.g. Lower back pain, shoulder stiffness" 
+                              required 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Affected Area / Body Part</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={activeAffectedArea} 
+                              onChange={(e) => setActiveAffectedArea(e.target.value)} 
+                              placeholder="e.g. Right shoulder, Lumbar spine" 
+                              required 
+                            />
+                          </div>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                           <div className="form-group">
                             <label className="form-label">Pain Level (0-10)</label>
                             <input 
@@ -5690,19 +6113,6 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                         </div>
 
                         <div className="form-group">
-                          <label className="form-label">Overall Estimated Recovery (%)</label>
-                          <input 
-                            type="number" 
-                            min="0" 
-                            max="100" 
-                            className="form-input" 
-                            value={activeRecoveryPercentage} 
-                            onChange={(e) => setActiveRecoveryPercentage(e.target.value)} 
-                            required 
-                          />
-                        </div>
-
-                        <div className="form-group">
                           <label className="form-label">Patient Subjective Reports</label>
                           <textarea 
                             className="form-textarea" 
@@ -5720,15 +6130,17 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                             value={activeAssessmentNotes} 
                             onChange={(e) => setActiveAssessmentNotes(e.target.value)} 
                             placeholder="Improved passive hip flexion range, less local tenderness..." 
-                            rows="2"
+                            rows="3"
                           />
                         </div>
                       </div>
+                    )}
 
-                      {/* COLUMN 2: TREATMENT & FOLLOW-UP */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>2. Treatment & Follow-up</h4>
-
+                    {/* STEP 3: TREATMENT PROVIDED */}
+                    {sessionStep === 3 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>3. Treatment Provided</h4>
+                        
                         <div className="form-group">
                           <label className="form-label">Treatment Provided</label>
                           <input 
@@ -5742,17 +6154,289 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                         </div>
 
                         <div className="form-group">
-                          <label className="form-label">Treatment / Session Notes</label>
+                          <label className="form-label">Patient Response</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={activePatientResponse} 
+                            onChange={(e) => setActivePatientResponse(e.target.value)} 
+                            placeholder="e.g. Felt immediate relief, complained of mild soreness" 
+                            required 
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* STEP 4: TREATMENT PLAN */}
+                    {sessionStep === 4 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>4. Rehabilitation & Treatment Plan</h4>
+                        
+                        <div className="form-group">
+                          <label className="form-label">Clinical Condition</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={planCondition} 
+                            onChange={(e) => setPlanCondition(e.target.value)} 
+                            placeholder="e.g. Lumbar Herniated Disc" 
+                            required 
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Plan Goals</label>
                           <textarea 
                             className="form-textarea" 
-                            value={activeTreatmentNotes} 
-                            onChange={(e) => setActiveTreatmentNotes(e.target.value)} 
-                            placeholder="Lumbar mobilization performed. Patient tolerated treatment well..." 
-                            rows="3"
+                            value={planGoals} 
+                            onChange={(e) => setPlanGoals(e.target.value)} 
+                            placeholder="e.g. Eliminate radiating leg pain, restore lumbar extension mobility" 
+                            rows="2"
                             required
                           />
                         </div>
 
+                        <div className="form-group">
+                          <label className="form-label">Clinical Approach</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={planApproach} 
+                            onChange={(e) => setPlanApproach(e.target.value)} 
+                            placeholder="e.g. Manual therapy, core stabilization exercises, patient education" 
+                            rows="2"
+                            required
+                          />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Frequency (per week)</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={planFrequency} 
+                              onChange={(e) => setPlanFrequency(e.target.value)} 
+                              placeholder="e.g. 3 sessions/week" 
+                              required 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Duration (weeks)</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={planDuration} 
+                              onChange={(e) => setPlanDuration(e.target.value)} 
+                              placeholder="e.g. 6 weeks" 
+                              required 
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Plan Status</label>
+                          <select 
+                            className="form-select" 
+                            value={planStatus} 
+                            onChange={(e) => setPlanStatus(e.target.value)}
+                          >
+                            <option value="None">No Active Plan</option>
+                            <option value="Active">Active Plan</option>
+                            <option value="Completed">Completed Plan</option>
+                          </select>
+                        </div>
+                        <button 
+                          type="button" 
+                          className="btn btn-outline" 
+                          onClick={handleSaveTreatmentPlan}
+                          style={{ alignSelf: 'flex-start' }}
+                        >
+                          Save Treatment Plan Update
+                        </button>
+                      </div>
+                    )}
+
+                    {/* STEP 5: ASSIGN EXERCISES */}
+                    {sessionStep === 5 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>5. Assign Rehabilitation Exercises</h4>
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                          {/* Prescribe routine form */}
+                          <div className="glass-panel" style={{ padding: '20px', backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                            <h5 style={{ marginBottom: '15px', color: 'var(--secondary)' }}>Prescribe New Routine</h5>
+                            
+                            <div className="form-group" style={{ marginBottom: '12px' }}>
+                              <label className="form-label" style={{ color: 'var(--primary)', fontSize: '0.85rem' }}>📖 Load from Global Exercise Library</label>
+                              <select 
+                                className="form-select"
+                                onChange={(e) => {
+                                  const selected = saExerciseTemplates.find(tmpl => tmpl._id === e.target.value);
+                                  if (selected) {
+                                    setNewExTitle(selected.title || '');
+                                    setNewExDesc(selected.description || '');
+                                    setNewExVideoUrl(selected.videoUrl || '');
+                                    setNewExReps(selected.repetitions || '3 sets of 10');
+                                    setNewExFreq(selected.frequency || 'Daily');
+                                    setNewExDuration(selected.duration || '10');
+                                    setNewExDifficulty(selected.difficulty || 'Medium');
+                                  }
+                                }}
+                                defaultValue=""
+                                style={{ padding: '6px', fontSize: '0.85rem' }}
+                              >
+                                <option value="">-- Choose an exercise template --</option>
+                                {saExerciseTemplates.map(tmpl => (
+                                  <option key={tmpl._id} value={tmpl._id}>{tmpl.title} ({tmpl.difficulty})</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="form-group" style={{ marginBottom: '12px' }}>
+                              <label className="form-label">Exercise Title</label>
+                              <input 
+                                type="text" 
+                                className="form-input" 
+                                value={newExTitle} 
+                                onChange={(e) => setNewExTitle(e.target.value)} 
+                                placeholder="e.g. Thoracic Spinal Extension" 
+                                required
+                              />
+                            </div>
+
+                            <div className="form-group" style={{ marginBottom: '12px' }}>
+                              <label className="form-label">Instructions Description</label>
+                              <textarea 
+                                className="form-textarea" 
+                                value={newExDesc} 
+                                onChange={(e) => setNewExDesc(e.target.value)} 
+                                placeholder="e.g. Slowly lay on belly and extend elbows..." 
+                                rows="3"
+                                required
+                              />
+                            </div>
+
+                            <div className="form-group" style={{ marginBottom: '12px' }}>
+                              <label className="form-label">Video URL (YouTube/Vimeo Embed)</label>
+                              <input 
+                                type="url" 
+                                className="form-input" 
+                                value={newExVideoUrl} 
+                                onChange={(e) => setNewExVideoUrl(e.target.value)} 
+                                placeholder="https://www.youtube.com/embed/5a1iV_Y4wLw" 
+                              />
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                              <div className="form-group">
+                                <label className="form-label">Repetitions</label>
+                                <input 
+                                  type="text" 
+                                  className="form-input" 
+                                  value={newExReps} 
+                                  onChange={(e) => setNewExReps(e.target.value)} 
+                                  placeholder="e.g. 3 sets of 10"
+                                  required
+                                />
+                              </div>
+                              <div className="form-group">
+                                <label className="form-label">Frequency</label>
+                                <input 
+                                  type="text" 
+                                  className="form-input" 
+                                  value={newExFreq} 
+                                  onChange={(e) => setNewExFreq(e.target.value)} 
+                                  placeholder="e.g. Daily"
+                                  required
+                                />
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                              <div className="form-group">
+                                <label className="form-label">Duration (weeks)</label>
+                                <input 
+                                  type="number" 
+                                  className="form-input" 
+                                  value={newExDuration} 
+                                  onChange={(e) => setNewExDuration(e.target.value)} 
+                                  required
+                                />
+                              </div>
+                              <div className="form-group">
+                                <label className="form-label">Difficulty</label>
+                                <select 
+                                  className="form-select" 
+                                  value={newExDifficulty} 
+                                  onChange={(e) => setNewExDifficulty(e.target.value)}
+                                >
+                                  <option value="Easy">Easy</option>
+                                  <option value="Medium">Medium</option>
+                                  <option value="Hard">Hard</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <button 
+                              type="button" 
+                              className="btn btn-secondary" 
+                              style={{ width: '100%', marginTop: '10px' }}
+                              onClick={handlePrescribeExercise}
+                            >
+                              + Assign to Patient
+                            </button>
+                          </div>
+
+                          {/* Prescribed List */}
+                          <div>
+                            <h5 style={{ marginBottom: '15px', color: 'var(--primary)' }}>Prescribed Routine List</h5>
+                            {(!patientExercises || patientExercises.length === 0) ? (
+                              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontStyle: 'italic' }}>No exercises assigned for this patient yet.</p>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '450px', overflowY: 'auto' }}>
+                                {patientExercises.map((ex) => (
+                                  <div key={ex._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'rgba(255,255,255,0.01)' }}>
+                                    <div style={{ flex: 1, marginRight: '10px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <strong style={{ fontSize: '0.9rem', color: 'var(--text)' }}>{ex.title}</strong>
+                                        <span className="badge badge-info" style={{ fontSize: '0.7rem', padding: '2px 6px' }}>{ex.difficulty}</span>
+                                      </div>
+                                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0' }}>{ex.description}</p>
+                                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                        🔄 {ex.repetitions} • 📅 {ex.frequency} • ⏳ {ex.duration} weeks
+                                      </div>
+                                    </div>
+                                    <button 
+                                      type="button" 
+                                      className="btn btn-outline" 
+                                      style={{ color: '#EF4444', borderColor: '#EF4444', padding: '4px 8px', fontSize: '0.75rem' }}
+                                      onClick={async () => {
+                                        try {
+                                          await apiFetch(`/exercises/${ex._id}`, { method: 'DELETE' });
+                                          showToast('Exercise routine removed');
+                                          const refreshedEx = await apiFetch(`/exercises?patient=${selectedPatient._id}`);
+                                          setPatientExercises(refreshedEx.data);
+                                        } catch (err) {
+                                          showToast(err.message);
+                                        }
+                                      }}
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* STEP 6: FOLLOW UP */}
+                    {sessionStep === 6 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>6. Follow Up</h4>
+                        
                         <div className="form-group">
                           <label className="form-label">Follow-up Required?</label>
                           <select 
@@ -5790,15 +6474,89 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                           </>
                         )}
                       </div>
-                    </div>
+                    )}
 
-                    <div style={{ display: 'flex', gap: '15px' }}>
-                      <button type="submit" className="btn btn-secondary" style={{ flex: 1, padding: '12px' }}>
-                        ✓ Complete Active Session & Save History
-                      </button>
-                      <button type="button" className="btn btn-outline" onClick={() => setActiveConductAppointmentId(null)} style={{ padding: '12px 24px' }}>
-                        Cancel
-                      </button>
+                    {/* STEP 7: FINAL NOTES */}
+                    {sessionStep === 7 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '25px' }}>
+                        <h4 style={{ color: 'var(--primary)', borderBottom: '1px solid var(--border-light)', paddingBottom: '6px' }}>7. Final Notes & Session Completion</h4>
+                        
+                        <div className="form-group">
+                          <label className="form-label">Treatment / Session Notes (Required)</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={activeTreatmentNotes} 
+                            onChange={(e) => setActiveTreatmentNotes(e.target.value)} 
+                            placeholder="Lumbar mobilization performed. Patient tolerated treatment well..." 
+                            rows="4"
+                            required
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Wizard Control Buttons */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '15px', borderTop: '1px solid var(--border-light)', paddingTop: '20px', marginTop: '20px' }}>
+                      <div style={{ display: 'flex', gap: '10px' }}>
+                        {sessionStep > 1 && (
+                          <button 
+                            type="button" 
+                            className="btn btn-outline" 
+                            onClick={() => setSessionStep(sessionStep - 1)}
+                            style={{ padding: '12px 24px' }}
+                          >
+                            ← Back
+                          </button>
+                        )}
+                        <button 
+                          type="button" 
+                          className="btn btn-outline" 
+                          onClick={() => setActiveConductAppointmentId(null)} 
+                          style={{ padding: '12px 24px', color: '#EF4444', borderColor: '#EF4444' }}
+                        >
+                          Cancel Session
+                        </button>
+                      </div>
+
+                      {sessionStep < 7 ? (
+                        <button 
+                          type="button" 
+                          className="btn btn-secondary" 
+                          onClick={() => {
+                            // Basic validation on Next button
+                            if (sessionStep === 2) {
+                              if (!activeComplaint || !activeAffectedArea) {
+                                showToast('Please enter the current complaint and affected area to proceed.');
+                                return;
+                              }
+                            }
+                            if (sessionStep === 3) {
+                              if (!activeTreatmentProvided || !activePatientResponse) {
+                                showToast('Please enter the treatment provided and patient response to proceed.');
+                                return;
+                              }
+                            }
+                            if (sessionStep === 4) {
+                              if (!planCondition || !planGoals || !planApproach) {
+                                showToast('Please enter the clinical condition, goals, and approach to proceed.');
+                                return;
+                              }
+                            }
+                            setSessionStep(sessionStep + 1);
+                          }}
+                          style={{ padding: '12px 30px' }}
+                        >
+                          Next →
+                        </button>
+                      ) : (
+                        <button 
+                          type="submit" 
+                          className="btn btn-secondary" 
+                          style={{ padding: '12px 30px' }}
+                        >
+                          ✓ Complete Active Session & Save History
+                        </button>
+                      )}
                     </div>
                   </form>
                 </div>
@@ -5849,12 +6607,19 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                 >
                   🏋️ Prescribe Exercises
                 </button>
-                <button 
+                 <button 
                   className={`btn ${patientFileTab === 'progress' ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => setPatientFileTab('progress')}
                   style={{ padding: '8px 16px', fontSize: '0.9rem' }}
                 >
                   📈 Recovery Progress Logs
+                </button>
+                <button 
+                  className={`btn ${patientFileTab === 'prescriptions' ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setPatientFileTab('prescriptions')}
+                  style={{ padding: '8px 16px', fontSize: '0.9rem' }}
+                >
+                  💊 Prescriptions & Recommendations
                 </button>
               </div>
 
@@ -5886,7 +6651,71 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                           />
                         </div>
                         <div className="form-group">
-                          <label className="form-label">Previous Injuries / Surgeries</label>
+                          <label className="form-label">Medical Conditions</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={patientMedicalConditions} 
+                            onChange={(e) => setPatientMedicalConditions(e.target.value)} 
+                            placeholder="e.g. Hypertension, Type 2 Diabetes" 
+                          />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Past Surgeries</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={patientSurgeries} 
+                            onChange={(e) => setPatientSurgeries(e.target.value)} 
+                            placeholder="e.g. Appendectomy, None" 
+                          />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Height</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={patientHeight} 
+                              onChange={(e) => setPatientHeight(e.target.value)} 
+                              placeholder="e.g. 175 cm" 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Weight</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={patientWeight} 
+                              onChange={(e) => setPatientWeight(e.target.value)} 
+                              placeholder="e.g. 78 kg" 
+                            />
+                          </div>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Smoking Status</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={patientSmoking} 
+                              onChange={(e) => setPatientSmoking(e.target.value)} 
+                              placeholder="e.g. Non-smoker" 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Alcohol Status</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={patientAlcohol} 
+                              onChange={(e) => setPatientAlcohol(e.target.value)} 
+                              placeholder="e.g. Occasionally" 
+                            />
+                          </div>
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Previous Injuries</label>
                           <textarea 
                             className="form-textarea" 
                             value={patientInjuries} 
@@ -5933,13 +6762,43 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                             type="url" 
                             className="form-input" 
                             value={newDocUrl} 
-                            onChange={(e) => setNewDocUrl(e.target.value)} 
+                            onChange={(e) => {
+                              setNewDocUrl(e.target.value);
+                              if (e.target.value) {
+                                setDocUploadFile(null);
+                                const fileInput = document.getElementById('manual-doc-file-input');
+                                if (fileInput) fileInput.value = '';
+                              }
+                            }} 
                             placeholder="e.g. https://example.com/reports/xray.pdf" 
-                            required 
+                            disabled={!!docUploadFile}
                           />
                         </div>
-                        <button type="submit" className="btn btn-outline" style={{ width: '100%' }}>
-                          + Add Document Link
+
+                        <div style={{ textAlign: 'center', margin: '10px 0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                          — OR —
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Upload Document File</label>
+                          <input 
+                            id="manual-doc-file-input"
+                            type="file" 
+                            className="form-input" 
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                setDocUploadFile(e.target.files[0]);
+                                setNewDocUrl('');
+                              } else {
+                                setDocUploadFile(null);
+                              }
+                            }} 
+                            disabled={!!newDocUrl}
+                          />
+                        </div>
+
+                        <button type="submit" className="btn btn-outline" style={{ width: '100%', marginTop: '10px' }}>
+                          + Save Clinical Document
                         </button>
                       </form>
 
@@ -5990,6 +6849,17 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                             required
                           />
                         </div>
+                        <div className="form-group">
+                          <label className="form-label">Clinical Approach</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={planApproach} 
+                            onChange={(e) => setPlanApproach(e.target.value)} 
+                            placeholder="e.g. Manual therapy, core stabilization exercises, patient education" 
+                            rows="2"
+                            required
+                          />
+                        </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
                           <div className="form-group">
                             <label className="form-label">Frequency (per week)</label>
@@ -6014,17 +6884,30 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                             />
                           </div>
                         </div>
-                        <div className="form-group">
-                          <label className="form-label">Plan Status</label>
-                          <select 
-                            className="form-select" 
-                            value={planStatus} 
-                            onChange={(e) => setPlanStatus(e.target.value)}
-                          >
-                            <option value="None">No Active Plan</option>
-                            <option value="Active">Active Plan</option>
-                            <option value="Completed">Completed Plan</option>
-                          </select>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Plan Status</label>
+                            <select 
+                              className="form-select" 
+                              value={planStatus} 
+                              onChange={(e) => setPlanStatus(e.target.value)}
+                            >
+                              <option value="None">No Active Plan</option>
+                              <option value="Active">Active Plan</option>
+                              <option value="Completed">Completed Plan</option>
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Planned Sessions</label>
+                            <input 
+                              type="number" 
+                              className="form-input" 
+                              value={planPlannedSessions} 
+                              onChange={(e) => setPlanPlannedSessions(e.target.value)} 
+                              placeholder="e.g. 12" 
+                              required 
+                            />
+                          </div>
                         </div>
                         <button type="submit" className="btn btn-secondary" style={{ width: '100%' }}>
                           Update & Save Plan
@@ -6274,6 +7157,267 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                   </div>
                 </div>
               )}
+
+              {patientFileTab === 'prescriptions' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
+                  {/* COMPOSE PRESCRIPTION */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Create Prescription & Recommendation</h3>
+                      <form onSubmit={handleSavePrescription} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <div className="form-group">
+                          <label className="form-label">Prescription / Recommendation Title</label>
+                          <input 
+                            type="text" 
+                            className="form-input" 
+                            value={prescTitle} 
+                            onChange={(e) => setPrescTitle(e.target.value)} 
+                            placeholder="e.g. Lower Back Pain Management" 
+                            required 
+                          />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                          <div className="form-group">
+                            <label className="form-label">Duration (e.g. 7 days)</label>
+                            <input 
+                              type="text" 
+                              className="form-input" 
+                              value={prescDuration} 
+                              onChange={(e) => setPrescDuration(e.target.value)} 
+                              placeholder="e.g. 7 days" 
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Status</label>
+                            <select 
+                              className="form-select" 
+                              value={prescStatus} 
+                              onChange={(e) => setPrescStatus(e.target.value)}
+                            >
+                              <option value="Active">Active</option>
+                              <option value="Completed">Completed</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Medications / Recommendations List */}
+                        <div style={{ border: '1px solid var(--border-light)', borderRadius: '8px', padding: '16px', backgroundColor: 'rgba(0,0,0,0.02)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                            <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>Medications & Exercises ({prescMedications.length})</strong>
+                            <button 
+                              type="button" 
+                              className="btn btn-outline" 
+                              onClick={handleAddPrescriptionMedication}
+                              style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                            >
+                              + Add Item
+                            </button>
+                          </div>
+
+                          {prescMedications.map((med, idx) => (
+                            <div key={idx} style={{ borderBottom: idx < prescMedications.length - 1 ? '1px solid var(--border-light)' : 'none', paddingBottom: '12px', marginBottom: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Item #{idx + 1}</span>
+                                {prescMedications.length > 1 && (
+                                  <button 
+                                    type="button" 
+                                    onClick={() => handleRemovePrescriptionMedication(idx)}
+                                    style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem' }}
+                                  >
+                                    🗑️ Remove
+                                  </button>
+                                )}
+                              </div>
+                              <div className="form-group">
+                                <label className="form-label" style={{ fontSize: '0.75rem' }}>Name / Description</label>
+                                <input 
+                                  type="text" 
+                                  className="form-input" 
+                                  value={med.name} 
+                                  onChange={(e) => handlePrescriptionMedicationChange(idx, 'name', e.target.value)} 
+                                  placeholder="e.g. Ibuprofen 400mg / Apply Ice Pack" 
+                                  required 
+                                />
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                                <div className="form-group">
+                                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Dosage/Details</label>
+                                  <input 
+                                    type="text" 
+                                    className="form-input" 
+                                    value={med.dosage} 
+                                    onChange={(e) => handlePrescriptionMedicationChange(idx, 'dosage', e.target.value)} 
+                                    placeholder="e.g. 1 tablet / 15 mins" 
+                                  />
+                                </div>
+                                <div className="form-group">
+                                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Frequency</label>
+                                  <input 
+                                    type="text" 
+                                    className="form-input" 
+                                    value={med.frequency} 
+                                    onChange={(e) => handlePrescriptionMedicationChange(idx, 'frequency', e.target.value)} 
+                                    placeholder="e.g. Twice daily" 
+                                  />
+                                </div>
+                                <div className="form-group">
+                                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Duration</label>
+                                  <input 
+                                    type="text" 
+                                    className="form-input" 
+                                    value={med.duration} 
+                                    onChange={(e) => handlePrescriptionMedicationChange(idx, 'duration', e.target.value)} 
+                                    placeholder="e.g. 7 days" 
+                                  />
+                                </div>
+                              </div>
+                              <div className="form-group">
+                                <label className="form-label" style={{ fontSize: '0.75rem' }}>Special Instructions</label>
+                                <input 
+                                  type="text" 
+                                  className="form-input" 
+                                  value={med.instructions} 
+                                  onChange={(e) => handlePrescriptionMedicationChange(idx, 'instructions', e.target.value)} 
+                                  placeholder="e.g. After food / Avoid bending forward" 
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Additional Instructions / Notes</label>
+                          <textarea 
+                            className="form-textarea" 
+                            value={prescNotes} 
+                            onChange={(e) => setPrescNotes(e.target.value)} 
+                            placeholder="Avoid heavy lifting. Contact the clinic for questions." 
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Prescription Document URL</label>
+                          <input 
+                            type="url" 
+                            className="form-input" 
+                            value={prescDocUrl} 
+                            onChange={(e) => {
+                              setPrescDocUrl(e.target.value);
+                              if (e.target.value) setPrescUploadFile(null);
+                            }} 
+                            placeholder="e.g. https://example.com/reports/rx.pdf" 
+                            disabled={!!prescUploadFile}
+                          />
+                        </div>
+
+                        <div style={{ textAlign: 'center', margin: '5px 0', color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+                          — OR —
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Upload Prescription File</label>
+                          <input 
+                            id="prescription-doc-file-input"
+                            type="file" 
+                            className="form-input" 
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                setPrescUploadFile(e.target.files[0]);
+                                setPrescDocUrl('');
+                              } else {
+                                setPrescUploadFile(null);
+                              }
+                            }} 
+                            disabled={!!prescDocUrl}
+                          />
+                        </div>
+
+                        <button type="submit" className="btn btn-secondary" style={{ width: '100%', marginTop: '10px' }}>
+                          Save & Issue Prescription
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* PRESCRIPTION HISTORY */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                    <div className="glass-panel" style={{ padding: '30px' }}>
+                      <h3 style={{ marginBottom: '20px' }}>Prescriptions & Recommendations History</h3>
+                      {patientPrescriptions.length === 0 ? (
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>No prescriptions issued yet.</p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                          {patientPrescriptions.map((p) => (
+                            <div key={p._id} className="glass-panel" style={{ padding: '20px', border: '1px solid var(--border-light)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                                <div>
+                                  <h4 style={{ color: 'var(--primary)', margin: 0 }}>{p.title}</h4>
+                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                                    ID: <strong>{p.prescriptionId}</strong> • Date: {new Date(p.date).toLocaleDateString()}
+                                  </span>
+                                </div>
+                                <span className={`badge ${p.status === 'Active' ? 'badge-success' : 'badge-secondary'}`}>
+                                  {p.status}
+                                </span>
+                              </div>
+
+                              <div style={{ margin: '12px 0', borderTop: '1px solid var(--border-light)', paddingTop: '10px' }}>
+                                <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '8px' }}>Medications / Treatments:</strong>
+                                <ul style={{ paddingLeft: '20px', fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                  {p.medications.map((m, mIdx) => (
+                                    <li key={mIdx}>
+                                      <strong>{m.name}</strong> {m.dosage ? `(${m.dosage})` : ''} — {m.frequency} {m.duration ? `for ${m.duration}` : ''}
+                                      {m.instructions ? <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Notes: {m.instructions}</div> : null}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              {p.notes ? (
+                                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic', marginBottom: '12px' }}>
+                                  <strong>General Notes:</strong> {p.notes}
+                                </p>
+                              ) : null}
+
+                              {p.documentUrl ? (
+                                <div style={{ marginBottom: '12px' }}>
+                                  <a 
+                                    href={p.documentUrl} 
+                                    target="_blank" 
+                                    rel="noreferrer"
+                                    className="btn btn-outline"
+                                    style={{ padding: '4px 8px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                  >
+                                    📄 View Prescription PDF
+                                  </a>
+                                </div>
+                              ) : null}
+
+                              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                                <button 
+                                  className="btn btn-outline" 
+                                  style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                                  onClick={() => handleTogglePrescriptionStatus(p)}
+                                >
+                                  Mark as {p.status === 'Active' ? 'Completed' : 'Active'}
+                                </button>
+                                <button 
+                                  className="btn btn-outline" 
+                                  style={{ padding: '6px 12px', fontSize: '0.8rem', borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                                  onClick={() => handleDeletePrescription(p._id)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -6429,7 +7573,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
                     <div style={{ fontSize: '0.9rem', marginBottom: '20px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '6px' }}>
                       <p><strong>Patient:</strong> {selectedRequest.patient ? selectedRequest.patient.name : 'N/A'}</p>
                       <p><strong>Therapist:</strong> {selectedRequest.therapist ? selectedRequest.therapist.name : 'N/A'} (Fee: ${selectedRequest.therapist?.appointmentFee || 0})</p>
-                      <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()}</p>
+                      <p><strong>Preferred Date:</strong> {new Date(selectedRequest.requestedDate).toLocaleDateString()} at {new Date(selectedRequest.requestedDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                       {selectedRequest.patient?.injuryNotes && <p><strong>Diagnosis Notes:</strong> {selectedRequest.patient.injuryNotes}</p>}
                     </div>
 

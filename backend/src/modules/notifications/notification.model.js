@@ -23,7 +23,7 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['Appointment', 'Exercise', 'FollowUp'],
+    enum: ['Appointment', 'Exercise', 'FollowUp', 'Payment', 'System'],
     default: 'Appointment'
   },
   status: {

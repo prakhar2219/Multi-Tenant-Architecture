@@ -79,7 +79,13 @@ exports.getAppointmentRequests = async (req, res, next) => {
       .populate('patient', 'name email phone injuryNotes')
       .populate('therapist', 'name email appointmentFee')
       .populate('branch', 'name')
-      .populate('appointment')
+      .populate({
+        path: 'appointment',
+        populate: {
+          path: 'therapist',
+          select: 'name role appointmentFee'
+        }
+      })
       .sort({ createdAt: -1 });
 
     res.status(200).json({ success: true, count: requests.length, data: requests });

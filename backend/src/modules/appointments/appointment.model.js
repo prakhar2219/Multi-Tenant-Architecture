@@ -36,7 +36,13 @@ const appointmentSchema = new mongoose.Schema({
   },
   appointmentFee: {
     type: Number,
-    default: 0
+    default: 0,
+    get: function(v) {
+      if (this.therapist && typeof this.therapist === 'object' && this.therapist.appointmentFee !== undefined) {
+        return this.therapist.appointmentFee;
+      }
+      return v;
+    }
   },
   paymentStatus: {
     type: String,
@@ -52,6 +58,9 @@ const appointmentSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
+}, {
+  toJSON: { getters: true },
+  toObject: { getters: true }
 });
 
 // Index for calendar queries

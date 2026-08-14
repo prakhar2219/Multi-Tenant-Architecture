@@ -80,6 +80,7 @@ const permissions = {
   ],
   PATIENT: [
     'patient.read',
+    'patient.update',
     'appointment.read',
     'billing.pay',
     'user.read'

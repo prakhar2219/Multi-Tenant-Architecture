@@ -115,7 +115,7 @@ exports.payCash = async (req, res, next) => {
   const { appointmentId } = req.body;
 
   try {
-    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic }).populate('therapist');
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
     }
@@ -149,15 +149,15 @@ exports.payCash = async (req, res, next) => {
   }
 };
 
-// @desc    Create a Razorpay order
-// @route   POST /api/v1/payments/razorpay/order
-// @access  Private (Staff only)
-exports.createRazorpayOrder = async (req, res, next) => {
+// @desc    Create a Stripe Checkout Session
+// @route   POST /api/v1/payments/stripe/checkout
+// @access  Private
+exports.createStripeCheckoutSession = async (req, res, next) => {
   const Appointment = require('../appointments/appointment.model');
-  const { appointmentId } = req.body;
+  const { appointmentId, successUrl, cancelUrl } = req.body;
 
   try {
-    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic }).populate('therapist').populate('clinic');
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
     }
@@ -167,71 +167,78 @@ exports.createRazorpayOrder = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Appointment fee must be greater than zero for online payment' });
     }
 
-    const Razorpay = require('razorpay');
-    const hasKeys = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET;
+    const config = require('../../config/config');
+    const hasKeys = !!config.stripeSecretKey;
 
-    let order;
+    let session;
     if (hasKeys) {
-      const razorpay = new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET
+      const stripe = require('stripe')(config.stripeSecretKey);
+      session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{
+          price_data: {
+            currency: 'inr',
+            product_data: {
+              name: `${appointment.clinic ? appointment.clinic.name : 'CareStack Clinic'}`,
+              description: `Appointment with Dr. ${appointment.therapist ? appointment.therapist.name : 'Therapist'} on ${new Date(appointment.date).toLocaleDateString()}`,
+              images: ['https://raw.githubusercontent.com/prakhar2219/Multi-Tenant-Architecture/main/logo.png']
+            },
+            unit_amount: Math.round(fee * 100) // amount in cents/paise
+          },
+          quantity: 1
+        }],
+        mode: 'payment',
+        success_url: successUrl || 'https://success.pay',
+        cancel_url: cancelUrl || 'https://cancel.pay'
       });
-
-      const options = {
-        amount: Math.round(fee * 100), // amount in smallest unit (paise/cents)
-        currency: 'INR',
-        receipt: `receipt_${appointment._id}`,
-        payment_capture: 1
-      };
-
-      order = await razorpay.orders.create(options);
     } else {
       // Mock / Simulation mode
-      order = {
-        id: `order_mock_${Date.now().toString().slice(-6)}`,
-        amount: Math.round(fee * 100),
-        currency: 'INR',
-        receipt: `receipt_${appointment._id}`,
-        status: 'created'
+      session = {
+        id: `cs_test_mock_${Date.now().toString().slice(-6)}`,
+        url: `https://checkout.stripe.com/pay/mock_session_${Date.now().toString().slice(-6)}`
       };
     }
 
     res.status(200).json({
       success: true,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock_key_id'
+      sessionId: session.id,
+      checkoutUrl: session.url
     });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Verify a Razorpay payment signature
-// @route   POST /api/v1/payments/razorpay/verify
-// @access  Private (Staff only)
-exports.verifyRazorpayPayment = async (req, res, next) => {
+// @desc    Verify Stripe Payment Session status
+// @route   POST /api/v1/payments/stripe/verify
+// @access  Private
+exports.verifyStripePayment = async (req, res, next) => {
   const Appointment = require('../appointments/appointment.model');
-  const { appointmentId, razorpay_payment_id, razorpay_order_id, razorpay_signature } = req.body;
+  const { appointmentId, sessionId } = req.body;
 
   try {
-    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic });
+    const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic }).populate('therapist');
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
     }
 
-    const hasKeys = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET;
+    const config = require('../../config/config');
+    const hasKeys = !!config.stripeSecretKey;
 
-    if (hasKeys && !razorpay_order_id.startsWith('order_mock_')) {
-      const crypto = require('crypto');
-      const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
-      hmac.update(razorpay_order_id + '|' + razorpay_payment_id);
-      const generatedSignature = hmac.digest('hex');
-
-      if (generatedSignature !== razorpay_signature) {
-        return res.status(400).json({ success: false, error: 'Invalid payment signature' });
+    let isPaid = false;
+    if (hasKeys && !sessionId.startsWith('cs_test_mock_')) {
+      const stripe = require('stripe')(config.stripeSecretKey);
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      if (session && session.payment_status === 'paid') {
+        isPaid = true;
       }
+    } else {
+      // Mock / Simulation Mode always succeeds
+      isPaid = true;
+    }
+
+    if (!isPaid) {
+      return res.status(400).json({ success: false, error: 'Stripe payment has not been completed' });
     }
 
     // Generate Invoice Number
@@ -247,7 +254,7 @@ exports.verifyRazorpayPayment = async (req, res, next) => {
       amount: appointment.appointmentFee,
       status: 'Paid',
       invoiceNumber,
-      description: `Razorpay Online Payment (Txn: ${razorpay_payment_id}) for Appointment on ${new Date(appointment.date).toLocaleDateString()}`
+      description: `Stripe Online Payment (Session: ${sessionId}) for Appointment on ${new Date(appointment.date).toLocaleDateString()}`
     });
 
     // Mark appointment as Paid

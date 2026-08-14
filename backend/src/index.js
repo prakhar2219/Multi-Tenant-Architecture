@@ -13,6 +13,8 @@ const appointmentRoutes = require('./modules/appointments/appointment.routes');
 const exerciseRoutes = require('./modules/exercises/exercise.routes');
 const paymentRoutes = require('./modules/payments/payment.routes');
 const notificationRoutes = require('./modules/notifications/notification.routes');
+const prescriptionRoutes = require('./modules/prescriptions/prescription.routes');
+const visitRoutes = require('./modules/visits/visit.routes');
 const superadminRoutes = require('./modules/superadmin/superadmin.routes');
 
 // Initialize app
@@ -22,8 +24,11 @@ const app = express();
 connectDB();
 
 // Middlewares
+const path = require('path');
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Mount routes
 app.use('/api/v1/auth', authRoutes);
@@ -34,6 +39,8 @@ app.use('/api/v1/appointments', appointmentRoutes);
 app.use('/api/v1/exercises', exerciseRoutes);
 app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/prescriptions', prescriptionRoutes);
+app.use('/api/v1/visits', visitRoutes);
 app.use('/api/v1/superadmin', superadminRoutes);
 
 // Test endpoint
