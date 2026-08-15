@@ -26,7 +26,9 @@ export default function LoginScreen({
   password, 
   setPassword, 
   loading, 
-  onLogin 
+  onLogin,
+  onSignUpPress,
+  onForgotPasswordPress
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -119,7 +121,10 @@ export default function LoginScreen({
               </View>
 
               {/* Forgot Password Link */}
-              <TouchableOpacity style={styles.forgotPasswordContainer}>
+              <TouchableOpacity 
+                style={styles.forgotPasswordContainer}
+                onPress={onForgotPasswordPress}
+              >
                 <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
               </TouchableOpacity>
 
@@ -136,7 +141,7 @@ export default function LoginScreen({
               {/* Sign Up Link */}
               <View style={styles.signUpContainer}>
                 <Text style={styles.signUpLabel}>Don't have an account? </Text>
-                <TouchableOpacity>
+                <TouchableOpacity onPress={onSignUpPress}>
                   <Text style={styles.signUpLink}>Sign Up</Text>
                 </TouchableOpacity>
               </View>

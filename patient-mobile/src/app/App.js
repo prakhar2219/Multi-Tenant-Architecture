@@ -14,7 +14,9 @@ import {
   Switch,
   Modal,
   Platform,
-  TouchableWithoutFeedback
+  TouchableWithoutFeedback,
+  useWindowDimensions,
+  BackHandler
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as NavigationBar from 'expo-navigation-bar';
@@ -40,6 +42,9 @@ import CustomPicker from '../components/common/CustomPicker';
 
 // Features
 import LoginScreen from '../features/auth/screens/LoginScreen';
+import SignUpScreen from '../features/auth/screens/SignUpScreen';
+import ForgotPasswordScreen from '../features/auth/screens/ForgotPasswordScreen';
+import SignUpSuccessScreen from '../features/auth/screens/SignUpSuccessScreen';
 import NotificationsModal from '../features/dashboard/components/NotificationsModal';
 import RecentActivityModal from '../features/dashboard/components/RecentActivityModal';
 import HomeScreen from '../features/dashboard/screens/HomeScreen';
@@ -53,6 +58,17 @@ export default function AppOrchestrator() {
   const [token, setTokenState] = useState('');
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [authScreen, setAuthScreen] = useState('login'); // 'login' or 'signup'
+
+  // Exit/Quit modal states
+  const [showExitModal, setShowExitModal] = useState(false);
+  const [exitActionType, setExitActionType] = useState('exit'); // 'exit' or 'logout'
+
+  // Temporary signup data cache for success screen redirection
+  const [tempSignupData, setTempSignupData] = useState(null);
+
+  // Splash Screen State
+  const [showSplash, setShowSplash] = useState(true);
 
   // Login form state
   const [clinicCode, setClinicCode] = useState('');
@@ -63,6 +79,10 @@ export default function AppOrchestrator() {
   // App Navigation View ('home', 'exercises', 'appointments', 'progress', 'profile')
   const [activeTab, setActiveTab] = useState('home');
   const [recordsSubScreen, setRecordsSubScreen] = useState(null);
+
+  const { width: windowWidth } = useWindowDimensions();
+  const horizontalScrollRef = useRef(null);
+  const TABS = ['home', 'appointments', 'progress', 'profile'];
 
   // Data states
   const [exercises, setExercises] = useState([]);
@@ -589,7 +609,7 @@ export default function AppOrchestrator() {
     }
   };
 
-  const handleLogout = async () => {
+  const performLogout = async () => {
     await clearCachedToken();
     setTokenState('');
     setUser(null);
@@ -598,6 +618,20 @@ export default function AppOrchestrator() {
     setAppointments([]);
     setProgressLogs([]);
     setNotifications([]);
+  };
+
+  const handleLogout = () => {
+    setExitActionType('logout');
+    setShowExitModal(true);
+  };
+
+  const handleConfirmExit = async () => {
+    setShowExitModal(false);
+    if (exitActionType === 'exit') {
+      BackHandler.exitApp();
+    } else {
+      await performLogout();
+    }
   };
 
   const fetchDashboardData = async () => {
@@ -1025,13 +1059,22 @@ export default function AppOrchestrator() {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
     try {
       StatusBar.setHidden(true);
     } catch (e) {}
     try {
       if (Platform.OS === 'android') {
-        NavigationBar.setVisibilityAsync('hidden');
-        NavigationBar.setBehaviorAsync('overlay-immersive');
+        NavigationBar.setVisibilityAsync('visible');
+        NavigationBar.setBehaviorAsync('inset-touch');
+        NavigationBar.setBackgroundColorAsync('#FFFFFF');
+        NavigationBar.setButtonStyleAsync('dark');
       }
     } catch (e) {}
   }, []);
@@ -1043,7 +1086,195 @@ export default function AppOrchestrator() {
     }
   }, [token, user]);
 
+  useEffect(() => {
+    const handleBackPress = () => {
+      // If exit modal is already open, close it
+      if (showExitModal) {
+        setShowExitModal(false);
+        return true;
+      }
+
+      // Check overlay modal states and close them if open
+      if (stripeCheckoutData !== null) {
+        setStripeCheckoutData(null);
+        return true;
+      }
+      if (showNotificationsModal) {
+        setShowNotificationsModal(false);
+        return true;
+      }
+      if (showRecentActivityModal) {
+        setShowRecentActivityModal(false);
+        return true;
+      }
+      if (pickerVisible) {
+        setPickerVisible(false);
+        return true;
+      }
+      if (viewingDocUrl !== null) {
+        setViewingDocUrl(null);
+        return true;
+      }
+      if (showImagePickerOptions) {
+        setShowImagePickerOptions(false);
+        return true;
+      }
+
+      // 1. If not logged in
+      if (!token || !user) {
+        if (authScreen !== 'login') {
+          setAuthScreen('login');
+          return true;
+        }
+        // Show exit confirmation modal
+        setExitActionType('exit');
+        setShowExitModal(true);
+        return true;
+      }
+
+      // 2. If logged in: check profile subscreens and close them
+      if (showEditProfile) {
+        setShowEditProfile(false);
+        return true;
+      }
+      if (showEmergencyContact) {
+        setShowEmergencyContact(false);
+        return true;
+      }
+      if (showNotificationPreferences) {
+        setShowNotificationPreferences(false);
+        return true;
+      }
+      if (showInvoicesList) {
+        setShowInvoicesList(false);
+        return true;
+      }
+      if (showHelpSupport) {
+        setShowHelpSupport(false);
+        return true;
+      }
+      if (recordsSubScreen) {
+        setRecordsSubScreen(null);
+        return true;
+      }
+
+      // Switch back to home tab if on another tab
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+
+      // At home screen root: show exit confirmation modal
+      setExitActionType('exit');
+      setShowExitModal(true);
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
+    return () => {
+      subscription.remove();
+    };
+  }, [
+    showExitModal,
+    stripeCheckoutData,
+    showNotificationsModal,
+    showRecentActivityModal,
+    pickerVisible,
+    viewingDocUrl,
+    showImagePickerOptions,
+    token,
+    user,
+    authScreen,
+    showEditProfile,
+    showEmergencyContact,
+    showNotificationPreferences,
+    showInvoicesList,
+    showHelpSupport,
+    recordsSubScreen,
+    activeTab
+  ]);
+
+  useEffect(() => {
+    const index = TABS.indexOf(activeTab);
+    if (index !== -1 && horizontalScrollRef.current) {
+      horizontalScrollRef.current.scrollTo({
+        x: index * windowWidth,
+        animated: true,
+      });
+    }
+  }, [activeTab]);
+
+  const handleMomentumScrollEnd = (event) => {
+    const contentOffset = event.nativeEvent.contentOffset.x;
+    const pageIndex = Math.round(contentOffset / windowWidth);
+    const targetTab = TABS[pageIndex];
+    if (targetTab && activeTab !== targetTab) {
+      setActiveTab(targetTab);
+      if (targetTab === 'home' || targetTab === 'progress') {
+        setRecordsSubScreen(null);
+      }
+      if (targetTab === 'profile') {
+        setShowEditProfile(false);
+        setShowEmergencyContact(false);
+        setShowNotificationPreferences(false);
+        setShowInvoicesList(false);
+        setShowHelpSupport(false);
+      }
+    }
+  };
+
+  if (showSplash) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <StatusBar hidden={true} />
+        <Image 
+          source={require('../../assets/splash_screen.png')} 
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="cover"
+        />
+      </View>
+    );
+  }
+
   if (!token || !user) {
+    if (authScreen === 'signup') {
+      return (
+        <SignUpScreen
+          onLoginPress={() => setAuthScreen('login')}
+          onSignUpSuccess={async (newToken, newUser) => {
+            setTempSignupData({ token: newToken, user: newUser });
+            setAuthScreen('signup_success');
+          }}
+        />
+      );
+    }
+    if (authScreen === 'signup_success') {
+      return (
+        <SignUpSuccessScreen
+          onContinueToLogin={() => {
+            setTempSignupData(null);
+            setAuthScreen('login');
+          }}
+          onGoToHome={async () => {
+            if (tempSignupData) {
+              await cacheToken(tempSignupData.token);
+              setTokenState(tempSignupData.token);
+              setUser(initializeEmergencyContacts(tempSignupData.user));
+              setTempSignupData(null);
+            } else {
+              setAuthScreen('login');
+            }
+          }}
+        />
+      );
+    }
+    if (authScreen === 'forgot_password') {
+      return (
+        <ForgotPasswordScreen
+          onLoginPress={() => setAuthScreen('login')}
+        />
+      );
+    }
     return (
       <LoginScreen
         clinicCode={clinicCode}
@@ -1056,27 +1287,29 @@ export default function AppOrchestrator() {
         setShowPassword={setShowPassword}
         loading={loading}
         onLogin={handleLogin}
+        onSignUpPress={() => setAuthScreen('signup')}
+        onForgotPasswordPress={() => setAuthScreen('forgot_password')}
       />
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar hidden={true} />
+      <StatusBar hidden={false} barStyle="dark-content" backgroundColor="#FFFFFF" />
       
       {/* Header */}
       <View style={styles.header}>
-        <View style={{ width: 44, height: 44, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-start' }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
           <Image 
-            source={require('../../assets/logo.png')} 
-            style={{ width: 48, height: 88, marginTop: -20 }} 
-            resizeMode="contain"
+            source={require('../../assets/front_logo.png')} 
+            style={{ width: 36, height: 36 }} 
+            resizeMode="cover"
           />
         </View>
         
         <View style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ fontSize: 18, fontWeight: '700', color: '#083b66', textAlign: 'center' }}>
-            {activeTab === 'home' ? 'CareStack' :
+            {activeTab === 'home' ? 'Dashboard' :
              activeTab === 'exercises' ? 'Exercises' :
              activeTab === 'appointments' ? 'Appointments' :
              activeTab === 'progress' ? 'Medical Records' : 'My Profile'}
@@ -1097,32 +1330,13 @@ export default function AppOrchestrator() {
       </View>
 
       {/* Main content viewport */}
-      <ScrollView 
-        style={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
-        }
-      >
-        {activeTab === 'home' && (
-          <HomeScreen
-            user={user}
-            appointments={appointments}
-            exercises={exercises}
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            getGreetingText={getGreetingText}
-            rotation={rotation}
-            getRecentActivities={getRecentActivities}
-            setShowRecentActivityModal={setShowRecentActivityModal}
-            setIsBooking={setIsBooking}
-            setInvoiceAppointment={setInvoiceAppointment}
-            handlePayOnlineMobile={handlePayOnlineMobile}
-            setShowInvoicesList={setShowInvoicesList}
-            setSelectedInvoice={setSelectedInvoice}
-          />
-        )}
-
-        {activeTab === 'exercises' && (
+      {activeTab === 'exercises' ? (
+        <ScrollView 
+          style={styles.content}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+          }
+        >
           <ExercisesScreen
             exercises={exercises}
             selectedExercise={selectedExercise}
@@ -1136,191 +1350,244 @@ export default function AppOrchestrator() {
             handleLogCompletion={handleLogCompletion}
             setActiveTab={setActiveTab}
           />
-        )}
+        </ScrollView>
+      ) : (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          ref={horizontalScrollRef}
+          onMomentumScrollEnd={handleMomentumScrollEnd}
+          style={styles.content}
+          contentOffset={{ x: TABS.indexOf(activeTab) !== -1 ? TABS.indexOf(activeTab) * windowWidth : 0, y: 0 }}
+        >
+          {/* Page 1: Home Tab */}
+          <ScrollView 
+            style={{ width: windowWidth, flex: 1 }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+            }
+          >
+            <HomeScreen
+              user={user}
+              appointments={appointments}
+              exercises={exercises}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              getGreetingText={getGreetingText}
+              rotation={rotation}
+              getRecentActivities={getRecentActivities}
+              setShowRecentActivityModal={setShowRecentActivityModal}
+              setIsBooking={setIsBooking}
+              setInvoiceAppointment={setInvoiceAppointment}
+              handlePayOnlineMobile={handlePayOnlineMobile}
+              setShowInvoicesList={setShowInvoicesList}
+              setSelectedInvoice={setSelectedInvoice}
+            />
+          </ScrollView>
 
-        {activeTab === 'appointments' && (
-          <AppointmentsScreen
-            user={user}
-            appointments={appointments}
-            appointmentRequests={appointmentRequests}
-            therapists={therapists}
-            apptSubTab={apptSubTab}
-            setApptSubTab={setApptSubTab}
-            selectedAppointment={selectedAppointment}
-            setSelectedAppointment={setSelectedAppointment}
-            paymentAppointment={paymentAppointment}
-            setPaymentAppointment={setPaymentAppointment}
-            invoiceAppointment={invoiceAppointment}
-            setInvoiceAppointment={setInvoiceAppointment}
-            showPaymentSuccess={showPaymentSuccess}
-            setShowPaymentSuccess={setShowPaymentSuccess}
-            isBooking={isBooking}
-            setIsBooking={setIsBooking}
-            bookingStep={bookingStep}
-            setBookingStep={setBookingStep}
-            selectedBranchId={selectedBranchId}
-            setSelectedBranchId={setSelectedBranchId}
-            selectedTherapistId={selectedTherapistId}
-            setSelectedTherapistId={setSelectedTherapistId}
-            selectedRequestedDate={selectedRequestedDate}
-            setSelectedRequestedDate={setSelectedRequestedDate}
-            selectedTimeSlot={selectedTimeSlot}
-            setSelectedTimeSlot={setSelectedTimeSlot}
-            bookingReason={bookingReason}
-            setBookingReason={setBookingReason}
-            bookingNotes={bookingNotes}
-            setBookingNotes={setBookingNotes}
-            availableDates={availableDates}
-            handleSelectTherapist={handleSelectTherapist}
-            handleSubmitRequest={handleSubmitRequest}
-            handlePayOnlineMobile={handlePayOnlineMobile}
-            handleDownloadInvoice={handleDownloadInvoice}
-          />
-        )}
+          {/* Page 2: Appointments Tab */}
+          <ScrollView 
+            style={{ width: windowWidth, flex: 1 }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+            }
+          >
+            <AppointmentsScreen
+              user={user}
+              appointments={appointments}
+              appointmentRequests={appointmentRequests}
+              therapists={therapists}
+              apptSubTab={apptSubTab}
+              setApptSubTab={setApptSubTab}
+              selectedAppointment={selectedAppointment}
+              setSelectedAppointment={setSelectedAppointment}
+              paymentAppointment={paymentAppointment}
+              setPaymentAppointment={setPaymentAppointment}
+              invoiceAppointment={invoiceAppointment}
+              setInvoiceAppointment={setInvoiceAppointment}
+              showPaymentSuccess={showPaymentSuccess}
+              setShowPaymentSuccess={setShowPaymentSuccess}
+              isBooking={isBooking}
+              setIsBooking={setIsBooking}
+              bookingStep={bookingStep}
+              setBookingStep={setBookingStep}
+              selectedBranchId={selectedBranchId}
+              setSelectedBranchId={setSelectedBranchId}
+              selectedTherapistId={selectedTherapistId}
+              setSelectedTherapistId={setSelectedTherapistId}
+              selectedRequestedDate={selectedRequestedDate}
+              setSelectedRequestedDate={setSelectedRequestedDate}
+              selectedTimeSlot={selectedTimeSlot}
+              setSelectedTimeSlot={setSelectedTimeSlot}
+              bookingReason={bookingReason}
+              setBookingReason={setBookingReason}
+              bookingNotes={bookingNotes}
+              setBookingNotes={setBookingNotes}
+              availableDates={availableDates}
+              handleSelectTherapist={handleSelectTherapist}
+              handleSubmitRequest={handleSubmitRequest}
+              handlePayOnlineMobile={handlePayOnlineMobile}
+              handleDownloadInvoice={handleDownloadInvoice}
+            />
+          </ScrollView>
 
-        {activeTab === 'progress' && (
-          <RecordsScreen
-            user={user}
-            appointments={appointments}
-            exercises={exercises}
-            progressLogs={progressLogs}
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            recordsSubScreen={recordsSubScreen}
-            setRecordsSubScreen={setRecordsSubScreen}
-            treatmentTab={treatmentTab}
-            setTreatmentTab={setTreatmentTab}
-            docTab={docTab}
-            setDocTab={setDocTab}
-            setViewingTreatmentPlan={setViewingTreatmentPlan}
-            showTreatmentCallout={showTreatmentCallout}
-            setShowTreatmentCallout={setShowTreatmentCallout}
-            setViewingDocUrl={setViewingDocUrl}
-            setViewingDocTitle={setViewingDocTitle}
-            setSelectedExercise={setSelectedExercise}
-            setShowEditProfile={setShowEditProfile}
-            apiFetch={wrapApiFetch}
-            setUser={setUser}
-            docUploadType={docUploadType}
-            setDocUploadType={setDocUploadType}
-            docUploadName={docUploadName}
-            setDocUploadName={setDocUploadName}
-            docUploadDate={docUploadDate}
-            setDocUploadDate={setDocUploadDate}
-            docUploadNotes={docUploadNotes}
-            setDocUploadNotes={setDocUploadNotes}
-            selectedUploadBase64={selectedUploadBase64}
-            handleFormSelectFile={handleFormSelectFile}
-            handleFormSubmitUpload={handleFormSubmitUpload}
-            openPicker={openPicker}
-            prescriptions={prescriptions}
-            setPrescriptions={setPrescriptions}
-            visits={visits}
-            setVisits={setVisits}
-          />
-        )}
+          {/* Page 3: Records Tab */}
+          <ScrollView 
+            style={{ width: windowWidth, flex: 1 }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+            }
+          >
+            <RecordsScreen
+              user={user}
+              appointments={appointments}
+              exercises={exercises}
+              progressLogs={progressLogs}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              recordsSubScreen={recordsSubScreen}
+              setRecordsSubScreen={setRecordsSubScreen}
+              treatmentTab={treatmentTab}
+              setTreatmentTab={setTreatmentTab}
+              docTab={docTab}
+              setDocTab={setDocTab}
+              setViewingTreatmentPlan={setViewingTreatmentPlan}
+              showTreatmentCallout={showTreatmentCallout}
+              setShowTreatmentCallout={setShowTreatmentCallout}
+              setViewingDocUrl={setViewingDocUrl}
+              setViewingDocTitle={setViewingDocTitle}
+              setSelectedExercise={setSelectedExercise}
+              setShowEditProfile={setShowEditProfile}
+              apiFetch={wrapApiFetch}
+              setUser={setUser}
+              docUploadType={docUploadType}
+              setDocUploadType={setDocUploadType}
+              docUploadName={docUploadName}
+              setDocUploadName={setDocUploadName}
+              docUploadDate={docUploadDate}
+              setDocUploadDate={setDocUploadDate}
+              docUploadNotes={docUploadNotes}
+              setDocUploadNotes={setDocUploadNotes}
+              selectedUploadBase64={selectedUploadBase64}
+              handleFormSelectFile={handleFormSelectFile}
+              handleFormSubmitUpload={handleFormSubmitUpload}
+              openPicker={openPicker}
+              prescriptions={prescriptions}
+              setPrescriptions={setPrescriptions}
+              visits={visits}
+              setVisits={setVisits}
+            />
+          </ScrollView>
 
-        {activeTab === 'profile' && (
-          <ProfileScreen
-            user={user}
-            appointments={appointments}
-            showEditProfile={showEditProfile}
-            setShowEditProfile={setShowEditProfile}
-            showEmergencyContact={showEmergencyContact}
-            setShowEmergencyContact={setShowEmergencyContact}
-            showNotificationPreferences={showNotificationPreferences}
-            setShowNotificationPreferences={setShowNotificationPreferences}
-            showInvoicesList={showInvoicesList}
-            setShowInvoicesList={setShowInvoicesList}
-            selectedInvoice={selectedInvoice}
-            setSelectedInvoice={setSelectedInvoice}
-            showHelpSupport={showHelpSupport}
-            setShowHelpSupport={setShowHelpSupport}
-            editName={editName}
-            setEditName={setEditName}
-            editDob={editDob}
-            setEditDob={setEditDob}
-            editGender={editGender}
-            setEditGender={setEditGender}
-            editPhone={editPhone}
-            setEditPhone={setEditPhone}
-            editLocation={editLocation}
-            setEditLocation={setEditLocation}
-            editAddress={editAddress}
-            setEditAddress={setEditAddress}
-            editCity={editCity}
-            setEditCity={setEditCity}
-            editStateVal={editStateVal}
-            setEditStateVal={setEditStateVal}
-            editPinCode={editPinCode}
-            setEditPinCode={setEditPinCode}
-            editCountry={editCountry}
-            setEditCountry={setEditCountry}
-            editBloodGroup={editBloodGroup}
-            setEditBloodGroup={setEditBloodGroup}
-            editAllergies={editAllergies}
-            setEditAllergies={setEditAllergies}
-            editMedicalConditions={editMedicalConditions}
-            setEditMedicalConditions={setEditMedicalConditions}
-            editHeight={editHeight}
-            setEditHeight={setEditHeight}
-            editWeight={editWeight}
-            setEditWeight={setEditWeight}
-            handleStatePress={handleStatePress}
-            handleCountryPress={handleCountryPress}
-            handleBloodGroupPress={handleBloodGroupPress}
-            handleSaveProfile={handleSaveProfile}
-            handleLogout={handleLogout}
-            handleCopyPatientId={handleCopyPatientId}
-            handleDownloadInvoice={handleDownloadInvoice}
-            handlePayOnlineMobile={handlePayOnlineMobile}
-            setShowImagePickerOptions={setShowImagePickerOptions}
-            showAddEditContactModal={showAddEditContactModal}
-            setShowAddEditContactModal={setShowAddEditContactModal}
-            editEmergencyName={editEmergencyName}
-            setEditEmergencyName={setEditEmergencyName}
-            editEmergencyPhone={editEmergencyPhone}
-            setEditEmergencyPhone={setEditEmergencyPhone}
-            editEmergencyRel={editEmergencyRel}
-            setEditEmergencyRel={setEditEmergencyRel}
-            editEmergencyEmail={editEmergencyEmail}
-            setEditEmergencyEmail={setEditEmergencyEmail}
-            editEmergencyAddress={editEmergencyAddress}
-            setEditEmergencyAddress={setEditEmergencyAddress}
-            editEmergencyIsPrimary={editEmergencyIsPrimary}
-            setEditEmergencyIsPrimary={setEditEmergencyIsPrimary}
-            selectedEmergencyContactIndex={selectedEmergencyContactIndex}
-            setSelectedEmergencyContactIndex={setSelectedEmergencyContactIndex}
-            handleSaveEmergencyContact={handleSaveEmergencyContact}
-            showContactActionSheet={showContactActionSheet}
-            setShowContactActionSheet={setShowContactActionSheet}
-            actionContactIndex={actionContactIndex}
-            setActionContactIndex={setActionContactIndex}
-            handleSetPrimaryEmergencyContact={handleSetPrimaryEmergencyContact}
-            handleDeleteEmergencyContact={handleDeleteEmergencyContact}
-            openPicker={openPicker}
-            prefApptReminders={prefApptReminders}
-            setPrefApptReminders={setPrefApptReminders}
-            prefMedicalUpdates={prefMedicalUpdates}
-            setPrefMedicalUpdates={setPrefMedicalUpdates}
-            prefInvoices={prefInvoices}
-            setPrefInvoices={setPrefInvoices}
-            prefReminders={prefReminders}
-            setPrefReminders={setPrefReminders}
-            prefPromotions={prefPromotions}
-            setPrefPromotions={setPrefPromotions}
-            prefSystemUpdates={prefSystemUpdates}
-            setPrefSystemUpdates={setPrefSystemUpdates}
-            prefSMS={prefSMS}
-            setPrefSMS={setPrefSMS}
-            prefEmail={prefEmail}
-            setPrefEmail={setPrefEmail}
-            prefPush={prefPush}
-            setPrefPush={setPrefPush}
-            togglePreference={togglePreference}
-          />
-        )}
-      </ScrollView>
+          {/* Page 4: Profile Tab */}
+          <ScrollView 
+            style={{ width: windowWidth, flex: 1 }}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+            }
+          >
+            <ProfileScreen
+              user={user}
+              appointments={appointments}
+              showEditProfile={showEditProfile}
+              setShowEditProfile={setShowEditProfile}
+              showEmergencyContact={showEmergencyContact}
+              setShowEmergencyContact={setShowEmergencyContact}
+              showNotificationPreferences={showNotificationPreferences}
+              setShowNotificationPreferences={setShowNotificationPreferences}
+              showInvoicesList={showInvoicesList}
+              setShowInvoicesList={setShowInvoicesList}
+              selectedInvoice={selectedInvoice}
+              setSelectedInvoice={setSelectedInvoice}
+              showHelpSupport={showHelpSupport}
+              setShowHelpSupport={setShowHelpSupport}
+              editName={editName}
+              setEditName={setEditName}
+              editDob={editDob}
+              setEditDob={setEditDob}
+              editGender={editGender}
+              setEditGender={setEditGender}
+              editPhone={editPhone}
+              setEditPhone={setEditPhone}
+              editLocation={editLocation}
+              setEditLocation={setEditLocation}
+              editAddress={editAddress}
+              setEditAddress={setEditAddress}
+              editCity={editCity}
+              setEditCity={setEditCity}
+              editStateVal={editStateVal}
+              setEditStateVal={setEditStateVal}
+              editPinCode={editPinCode}
+              setEditPinCode={setEditPinCode}
+              editCountry={editCountry}
+              setEditCountry={setEditCountry}
+              editBloodGroup={editBloodGroup}
+              setEditBloodGroup={setEditBloodGroup}
+              editAllergies={editAllergies}
+              setEditAllergies={setEditAllergies}
+              editMedicalConditions={editMedicalConditions}
+              setEditMedicalConditions={setEditMedicalConditions}
+              editHeight={editHeight}
+              setEditHeight={setEditHeight}
+              editWeight={editWeight}
+              setEditWeight={setEditWeight}
+              handleStatePress={handleStatePress}
+              handleCountryPress={handleCountryPress}
+              handleBloodGroupPress={handleBloodGroupPress}
+              handleSaveProfile={handleSaveProfile}
+              handleLogout={handleLogout}
+              handleCopyPatientId={handleCopyPatientId}
+              handleDownloadInvoice={handleDownloadInvoice}
+              handlePayOnlineMobile={handlePayOnlineMobile}
+              setShowImagePickerOptions={setShowImagePickerOptions}
+              showAddEditContactModal={showAddEditContactModal}
+              setShowAddEditContactModal={setShowAddEditContactModal}
+              editEmergencyName={editEmergencyName}
+              setEditEmergencyName={setEditEmergencyName}
+              editEmergencyPhone={editEmergencyPhone}
+              setEditEmergencyPhone={setEditEmergencyPhone}
+              editEmergencyRel={editEmergencyRel}
+              setEditEmergencyRel={setEditEmergencyRel}
+              editEmergencyEmail={editEmergencyEmail}
+              setEditEmergencyEmail={setEditEmergencyEmail}
+              editEmergencyAddress={editEmergencyAddress}
+              setEditEmergencyAddress={setEditEmergencyAddress}
+              editEmergencyIsPrimary={editEmergencyIsPrimary}
+              setEditEmergencyIsPrimary={setEditEmergencyIsPrimary}
+              selectedEmergencyContactIndex={selectedEmergencyContactIndex}
+              setSelectedEmergencyContactIndex={setSelectedEmergencyContactIndex}
+              handleSaveEmergencyContact={handleSaveEmergencyContact}
+              showContactActionSheet={showContactActionSheet}
+              setShowContactActionSheet={setShowContactActionSheet}
+              actionContactIndex={actionContactIndex}
+              setActionContactIndex={setActionContactIndex}
+              handleSetPrimaryEmergencyContact={handleSetPrimaryEmergencyContact}
+              handleDeleteEmergencyContact={handleDeleteEmergencyContact}
+              openPicker={openPicker}
+              prefApptReminders={prefApptReminders}
+              setPrefApptReminders={setPrefApptReminders}
+              prefMedicalUpdates={prefMedicalUpdates}
+              setPrefMedicalUpdates={setPrefMedicalUpdates}
+              prefInvoices={prefInvoices}
+              setPrefInvoices={setPrefInvoices}
+              prefReminders={prefReminders}
+              setPrefReminders={setPrefReminders}
+              prefPromotions={prefPromotions}
+              setPrefPromotions={setPrefPromotions}
+              prefSystemUpdates={prefSystemUpdates}
+              setPrefSystemUpdates={setPrefSystemUpdates}
+              prefSMS={prefSMS}
+              setPrefSMS={setPrefSMS}
+              prefEmail={prefEmail}
+              setPrefEmail={setPrefEmail}
+              prefPush={prefPush}
+              setPrefPush={setPrefPush}
+              togglePreference={togglePreference}
+            />
+          </ScrollView>
+        </ScrollView>
+      )}
 
       {/* Persistent Bottom Tab Bar Navigation */}
       <View style={styles.tabBar}>
@@ -1592,6 +1859,50 @@ export default function AppOrchestrator() {
                   <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748B' }}>Gallery</Text>
                 </TouchableOpacity>
               </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Exit/Quit Confirmation Modal */}
+      <Modal
+        visible={showExitModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowExitModal(false)}
+      >
+        <TouchableOpacity 
+          style={styles.exitModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowExitModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.exitModalContent}>
+              <View style={styles.exitIconCircle}>
+                <MaterialCommunityIcons name="logout" size={40} color={Colors.primary} />
+              </View>
+              
+              <Text style={styles.exitModalTitle}>Do you really want to quit?</Text>
+              
+              <Text style={styles.exitModalSubtitle}>
+                {exitActionType === 'logout' 
+                  ? "If you log out now, you'll need to sign in again to access your account and data."
+                  : "If you quit now, you'll need to sign in again to access your account and data."}
+              </Text>
+              
+              <TouchableOpacity 
+                style={styles.exitConfirmButton}
+                onPress={handleConfirmExit}
+              >
+                <Text style={styles.exitConfirmButtonText}>Yes, Quit</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.exitCancelButton}
+                onPress={() => setShowExitModal(false)}
+              >
+                <Text style={styles.exitCancelButtonText}>Cancel, Stay Here</Text>
+              </TouchableOpacity>
             </View>
           </TouchableWithoutFeedback>
         </TouchableOpacity>

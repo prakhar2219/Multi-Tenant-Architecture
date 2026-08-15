@@ -1,4 +1,4 @@
-import { StyleSheet, Dimensions } from 'react-native';
+import { StyleSheet, Dimensions, Platform } from 'react-native';
 import { Colors } from './colors';
 
 export const styles = StyleSheet.create({
@@ -6,13 +6,11 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.bgMain,
     marginTop: 12,
-    marginHorizontal: 5,
   },
   authContainer: {
     flex: 1,
     backgroundColor: Colors.white,
     marginTop: 3,
-    marginHorizontal: 5,
   },
   authScrollContent: {
     flexGrow: 1,
@@ -187,7 +185,7 @@ export const styles = StyleSheet.create({
   viewContainer: {
     paddingHorizontal: 13,
     paddingTop: 6,
-    paddingBottom: 90,
+    paddingBottom: Platform.OS === 'android' ? 130 : 90,
   },
   greetingContainer: {
     paddingHorizontal: 13,
@@ -660,7 +658,7 @@ export const styles = StyleSheet.create({
   },
   tabBar: {
     position: 'absolute',
-    bottom: 0,
+    bottom: Platform.OS === 'android' ? 40 : 0,
     left: 0,
     right: 0,
     height: 60,
@@ -825,5 +823,79 @@ export const styles = StyleSheet.create({
   secureText: {
     fontSize: 11,
     color: '#00796B',
+  },
+  // Exit/Quit Modal Styles
+  exitModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  exitModalContent: {
+    backgroundColor: Colors.white,
+    borderRadius: 24,
+    width: '85%',
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  exitIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#E6F4F2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0,168,150,0.06)',
+  },
+  exitModalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#083b66',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  exitModalSubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 24,
+    paddingHorizontal: 10,
+  },
+  exitConfirmButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    width: '100%',
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  exitConfirmButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  exitCancelButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: 12,
+    width: '100%',
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exitCancelButtonText: {
+    color: Colors.primary,
+    fontWeight: '700',
+    fontSize: 16,
   },
 });

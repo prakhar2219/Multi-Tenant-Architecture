@@ -44,7 +44,8 @@ export default function EditProfile({
   handleBloodGroupPress,
   handleSaveProfile,
   onCancel,
-  onCameraPress
+  onCameraPress,
+  onDobPress
 }) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -119,15 +120,16 @@ export default function EditProfile({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Date of Birth <Text style={{ color: '#EF4444' }}>*</Text></Text>
-            <View style={{ position: 'relative' }}>
+            <TouchableOpacity onPress={onDobPress} style={{ position: 'relative' }}>
               <TextInput 
                 style={{ borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, height: 44, paddingHorizontal: 12, paddingRight: 36, fontSize: 14, color: Colors.primaryDark, backgroundColor: '#FFFFFF' }} 
                 value={editDob} 
-                onChangeText={setEditDob} 
-                placeholder="22 Nov 2003"
+                editable={false}
+                pointerEvents="none"
+                placeholder="DD / MM / YYYY"
               />
               <MaterialCommunityIcons name="calendar-month-outline" size={18} color="#64748B" style={{ position: 'absolute', right: 12, top: 13 }} />
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
 

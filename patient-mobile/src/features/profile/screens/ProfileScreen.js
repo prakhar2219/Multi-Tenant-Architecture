@@ -22,6 +22,24 @@ import { Colors } from '../../../theme/colors';
 import { getAvatarStyles, getAge } from '../../../utils/helpers';
 import EditProfile from '../components/EditProfile';
 
+const daysList = Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0'));
+const monthsList = [
+  { val: '01', name: 'Jan' },
+  { val: '02', name: 'Feb' },
+  { val: '03', name: 'Mar' },
+  { val: '04', name: 'Apr' },
+  { val: '05', name: 'May' },
+  { val: '06', name: 'Jun' },
+  { val: '07', name: 'Jul' },
+  { val: '08', name: 'Aug' },
+  { val: '09', name: 'Sep' },
+  { val: '10', name: 'Oct' },
+  { val: '11', name: 'Nov' },
+  { val: '12', name: 'Dec' },
+];
+const currentYearVal = new Date().getFullYear();
+const yearsList = Array.from({ length: 100 }, (_, i) => (currentYearVal - i).toString());
+
 export default function ProfileScreen({
   user,
   appointments = [],
@@ -121,11 +139,40 @@ export default function ProfileScreen({
   setPrefPush,
   togglePreference
 }) {
+  // Date Picker States for Profile Edit
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [tempDay, setTempDay] = useState('15');
+  const [tempMonth, setTempMonth] = useState('08');
+  const [tempYear, setTempYear] = useState('1990');
+
   // Local accordion FAQ states
   const [faq1Expanded, setFaq1Expanded] = useState(false);
   const [faq2Expanded, setFaq2Expanded] = useState(false);
   const [faq3Expanded, setFaq3Expanded] = useState(false);
   const [faq4Expanded, setFaq4Expanded] = useState(false);
+
+  const parseDobToTemp = (dobStr) => {
+    if (dobStr) {
+      const clean = dobStr.trim();
+      const partsSlash = clean.split('/').map(p => p.trim());
+      if (partsSlash.length === 3) {
+        setTempDay(partsSlash[0].padStart(2, '0'));
+        setTempMonth(partsSlash[1].padStart(2, '0'));
+        setTempYear(partsSlash[2]);
+        return;
+      }
+      const parsedDate = new Date(clean);
+      if (parsedDate && !isNaN(parsedDate.getTime())) {
+        setTempDay(parsedDate.getDate().toString().padStart(2, '0'));
+        setTempMonth((parsedDate.getMonth() + 1).toString().padStart(2, '0'));
+        setTempYear(parsedDate.getFullYear().toString());
+        return;
+      }
+    }
+    setTempDay('15');
+    setTempMonth('08');
+    setTempYear('1990');
+  };
 
   return (
     <View style={[styles.viewContainer, { marginTop: 0 }]}>
@@ -163,6 +210,7 @@ export default function ProfileScreen({
           handleSaveProfile={handleSaveProfile}
           onCancel={() => setShowEditProfile(false)}
           onCameraPress={() => setShowImagePickerOptions(true)}
+          onDobPress={() => setDatePickerVisible(true)}
         />
       ) : showEmergencyContact ? (
         // SCREEN: EMERGENCY CONTACT
@@ -1101,24 +1149,25 @@ export default function ProfileScreen({
                     onPress={() => {
                       setEditName(user.name);
                       setEditPhone(user.phoneNumber || '');
-                      setEditDob(user.dob || '22 Nov 2003');
-                      setEditLocation(user.location || 'Gurugram, Haryana');
-                      setEditBloodGroup(user.bloodGroup || 'O+');
+                      setEditDob(user.dob || '');
+                      setEditLocation(user.location || '');
+                      setEditBloodGroup(user.bloodGroup || '');
                       setEditEmergencyName(user.emergencyContact?.name || '');
                       setEditEmergencyPhone(user.emergencyContact?.phone || '');
                       setEditEmergencyRel(user.emergencyContact?.relationship || '');
                       
-                      setEditGender(user.gender || 'Male');
-                      setEditAddress(user.address || 'MG Road, Gurugram, Haryana');
-                      setEditCity(user.city || 'Gurugram');
-                      setEditStateVal(user.stateVal || 'Haryana');
-                      setEditPinCode(user.pinCode || '122001');
-                      setEditCountry(user.country || 'India');
+                      setEditGender(user.gender || '');
+                      setEditAddress(user.address || '');
+                      setEditCity(user.city || '');
+                      setEditStateVal(user.stateVal || '');
+                      setEditPinCode(user.pinCode || '');
+                      setEditCountry(user.country || '');
                       setEditAllergies(user.allergies || '');
                       setEditMedicalConditions(user.relevantClinicalInfo || '');
-                      setEditHeight(user.height || '175 cm');
-                      setEditWeight(user.weight || '78 kg');
+                      setEditHeight(user.height || '');
+                      setEditWeight(user.weight || '');
                       
+                      parseDobToTemp(user.dob);
                       setShowEditProfile(true);
                     }}
                   >
@@ -1166,7 +1215,9 @@ export default function ProfileScreen({
               </View>
               <Text style={{ fontSize: 10, color: Colors.textSecondary, textAlign: 'center' }}>Member Since</Text>
               <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.primaryDark, marginTop: 2, textAlign: 'center' }}>
-                {user.createdAt ? new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '15 May 2025'}
+                {user.createdAt 
+                  ? new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) 
+                  : new Date().toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
               </Text>
             </View>
 
@@ -1198,22 +1249,23 @@ export default function ProfileScreen({
               onPress={() => {
                 setEditName(user.name);
                 setEditPhone(user.phoneNumber || '');
-                setEditDob(user.dob || '22 Nov 2003');
-                setEditLocation(user.location || 'Gurugram, Haryana');
-                setEditBloodGroup(user.bloodGroup || 'O+');
+                setEditDob(user.dob || '');
+                setEditLocation(user.location || '');
+                setEditBloodGroup(user.bloodGroup || '');
                 setEditEmergencyName(user.emergencyContact?.name || '');
                 setEditEmergencyPhone(user.emergencyContact?.phone || '');
                 setEditEmergencyRel(user.emergencyContact?.relationship || '');
                 
-                setEditGender(user.gender || 'Male');
-                setEditAddress(user.address || 'MG Road, Gurugram, Haryana');
-                setEditCity(user.city || 'Gurugram');
-                setEditStateVal(user.stateVal || 'Haryana');
-                setEditPinCode(user.pinCode || '122001');
-                setEditCountry(user.country || 'India');
+                setEditGender(user.gender || '');
+                setEditAddress(user.address || '');
+                setEditCity(user.city || '');
+                setEditStateVal(user.stateVal || '');
+                setEditPinCode(user.pinCode || '');
+                setEditCountry(user.country || '');
                 setEditAllergies(user.allergies || '');
                 setEditMedicalConditions(user.relevantClinicalInfo || '');
                 
+                parseDobToTemp(user.dob);
                 setShowEditProfile(true);
               }}
             >
@@ -1342,6 +1394,95 @@ export default function ProfileScreen({
           </Text>
         </View>
       )}
+      {/* Date Picker Modal Overlay */}
+      <Modal 
+        visible={datePickerVisible} 
+        transparent={true} 
+        animationType="fade" 
+        onRequestClose={() => setDatePickerVisible(false)}
+      >
+        <TouchableOpacity 
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}
+          activeOpacity={1}
+          onPress={() => setDatePickerVisible(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, width: '85%', maxHeight: '60%', padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 5 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#083b66', marginBottom: 16, textAlign: 'center' }}>
+                Select Date of Birth
+              </Text>
+              
+              <View style={{ flexDirection: 'row', height: 200, marginBottom: 20 }}>
+                {/* Day Column */}
+                <View style={{ flex: 1, marginHorizontal: 2 }}>
+                  <Text style={{ textAlign: 'center', fontWeight: '600', color: Colors.primary, marginBottom: 8 }}>Day</Text>
+                  <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                    {daysList.map(d => (
+                      <TouchableOpacity 
+                        key={d} 
+                        style={[{ paddingVertical: 10, alignItems: 'center', borderRadius: 6 }, tempDay === d && { backgroundColor: '#E6F4F2' }]}
+                        onPress={() => setTempDay(d)}
+                      >
+                        <Text style={[{ fontSize: 16, color: '#475569' }, tempDay === d && { fontWeight: '700', color: Colors.primary }]}>{d}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+                
+                {/* Month Column */}
+                <View style={{ flex: 1, marginHorizontal: 2 }}>
+                  <Text style={{ textAlign: 'center', fontWeight: '600', color: Colors.primary, marginBottom: 8 }}>Month</Text>
+                  <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                    {monthsList.map(m => (
+                      <TouchableOpacity 
+                        key={m.val} 
+                        style={[{ paddingVertical: 10, alignItems: 'center', borderRadius: 6 }, tempMonth === m.val && { backgroundColor: '#E6F4F2' }]}
+                        onPress={() => setTempMonth(m.val)}
+                      >
+                        <Text style={[{ fontSize: 16, color: '#475569' }, tempMonth === m.val && { fontWeight: '700', color: Colors.primary }]}>{m.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+                
+                {/* Year Column */}
+                <View style={{ flex: 1, marginHorizontal: 2 }}>
+                  <Text style={{ textAlign: 'center', fontWeight: '600', color: Colors.primary, marginBottom: 8 }}>Year</Text>
+                  <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                    {yearsList.map(y => (
+                      <TouchableOpacity 
+                        key={y} 
+                        style={[{ paddingVertical: 10, alignItems: 'center', borderRadius: 6 }, tempYear === y && { backgroundColor: '#E6F4F2' }]}
+                        onPress={() => setTempYear(y)}
+                      >
+                        <Text style={[{ fontSize: 16, color: '#475569' }, tempYear === y && { fontWeight: '700', color: Colors.primary }]}>{y}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              </View>
+              
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity 
+                  style={{ flex: 1, height: 48, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', justifyContent: 'center', alignItems: 'center' }}
+                  onPress={() => setDatePickerVisible(false)}
+                >
+                  <Text style={{ color: '#64748B', fontWeight: '600', fontSize: 15 }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={{ flex: 1, height: 48, borderRadius: 10, backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center' }}
+                  onPress={() => {
+                    setEditDob(`${tempDay} / ${tempMonth} / ${tempYear}`);
+                    setDatePickerVisible(false);
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Confirm</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }

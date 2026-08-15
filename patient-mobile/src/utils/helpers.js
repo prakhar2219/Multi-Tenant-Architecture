@@ -83,20 +83,58 @@ export const initializeEmergencyContacts = (userData) => {
   return processed;
 };
 
+export const parseDob = (dob) => {
+  if (!dob) return null;
+  const clean = dob.trim();
+  
+  // 1. Check YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    return new Date(clean);
+  }
+  
+  // 2. Check DD / MM / YYYY (with potential spaces around slashes)
+  if (/^\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4}$/.test(clean)) {
+    const parts = clean.split('/').map(p => parseInt(p.trim(), 10));
+    const day = parts[0];
+    const month = parts[1] - 1; // 0-indexed month
+    const year = parts[2];
+    return new Date(year, month, day);
+  }
+  
+  // 3. Check DD MMM YYYY (e.g., "22 Nov 2003" or "22 November 2003")
+  const months = {
+    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+    january: 0, february: 1, march: 2, april: 3, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11
+  };
+  
+  const m = clean.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
+  if (m) {
+    const day = parseInt(m[1], 10);
+    const monthStr = m[2].toLowerCase();
+    const year = parseInt(m[3], 10);
+    if (months[monthStr] !== undefined) {
+      return new Date(year, months[monthStr], day);
+    }
+  }
+
+  // Fallback to default Date constructor
+  return new Date(clean);
+};
+
 export const getAge = (dob) => {
-  if (!dob) return '32 Years';
+  if (!dob) return '';
   try {
-    const birthDate = new Date(dob);
-    if (isNaN(birthDate.getTime())) return '32 Years';
+    const birthDate = parseDob(dob);
+    if (!birthDate || isNaN(birthDate.getTime())) return '';
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
       age--;
     }
-    return age + ' Years';
+    return age + ' Yrs';
   } catch (e) {
-    return '32 Years';
+    return '';
   }
 };
 
