@@ -1295,7 +1295,7 @@ export default function AppOrchestrator() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar hidden={false} barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar hidden={true} />
       
       {/* Header */}
       <View style={styles.header}>

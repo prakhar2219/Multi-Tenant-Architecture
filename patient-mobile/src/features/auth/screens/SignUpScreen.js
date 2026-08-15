@@ -340,7 +340,7 @@ export default function SignUpScreen({ onLoginPress, onSignUpSuccess }) {
 
   return (
     <SafeAreaView style={localStyles.container}>
-      <StatusBar hidden={false} barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar hidden={true} />
       
       {/* Top Header Navigation */}
       <View style={localStyles.header}>

@@ -14,7 +14,7 @@ import { Colors } from '../../../theme/colors';
 export default function SignUpSuccessScreen({ onContinueToLogin, onGoToHome }) {
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar hidden={false} barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar hidden={true} />
       
       <ScrollView 
         contentContainerStyle={styles.scrollContent} 

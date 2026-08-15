@@ -10,7 +10,9 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const uploadDir = path.join(__dirname, '../../../uploads');
+const uploadDir = process.env.VERCEL
+  ? '/tmp'
+  : path.join(__dirname, '../../../uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -27,14 +29,24 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage: storage });
 
+const { uploadToCloudinary } = require('../../services/cloudinary.service');
+
 router.use(protect);
 
-router.post('/upload-document', upload.single('document'), (req, res) => {
+router.post('/upload-document', upload.single('document'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, message: 'No file uploaded' });
   }
-  const fileUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-  res.status(200).json({ success: true, url: fileUrl });
+  try {
+    const fileUrl = await uploadToCloudinary(req.file.path);
+    fs.unlinkSync(req.file.path);
+    res.status(200).json({ success: true, url: fileUrl });
+  } catch (error) {
+    if (fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    res.status(500).json({ success: false, message: error.message });
+  }
 });
 
 router.route('/')

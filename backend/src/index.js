@@ -28,7 +28,10 @@ const path = require('path');
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+const uploadStaticDir = process.env.VERCEL
+  ? '/tmp'
+  : path.join(__dirname, '../uploads');
+app.use('/uploads', express.static(uploadStaticDir));
 
 // Mount routes
 app.use('/api/v1/auth', authRoutes);
@@ -52,14 +55,23 @@ app.get('/', (req, res) => {
 app.use(errorHandler);
 
 // Start server
-const PORT = config.port;
-const server = app.listen(PORT, () => {
-  console.log(`Server running in ${config.env} mode on port ${PORT}`);
-});
+let server;
+if (!process.env.VERCEL) {
+  const PORT = config.port;
+  server = app.listen(PORT, () => {
+    console.log(`Server running in ${config.env} mode on port ${PORT}`);
+  });
+}
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err, promise) => {
   console.log(`Error: ${err.message}`);
   // Close server & exit process
-  server.close(() => process.exit(1));
+  if (server) {
+    server.close(() => process.exit(1));
+  } else {
+    process.exit(1);
+  }
 });
+
+module.exports = app;
