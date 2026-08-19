@@ -1,11 +1,11 @@
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
 
-const Clinic = require('../modules/clinics/clinic.model');
-const ClinicBranch = require('../modules/clinics/branch.model');
-const User = require('../modules/users/user.model');
-const Patient = require('../modules/patients/patient.model');
-const Appointment = require('../modules/appointments/appointment.model');
+const Clinic = require('../models/Clinic');
+const ClinicBranch = require('../models/Branch');
+const User = require('../models/User');
+const Patient = require('../models/Patient');
+const Appointment = require('../models/Appointment');
 
 const checkBranchDB = async () => {
   try {

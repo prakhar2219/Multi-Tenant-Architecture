@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
-const config = require('../config/config');
-const User = require('../modules/users/user.model');
-const Patient = require('../modules/patients/patient.model');
+const config = require('../config/env');
+const User = require('../models/User');
+const Patient = require('../models/Patient');
 
 // Protect routes - Verify JWT
 exports.protect = async (req, res, next) => {

@@ -46,39 +46,39 @@ const patientSchema = new mongoose.Schema({
   },
   dob: {
     type: String,
-    default: '22 Nov 2003'
+    default: ''
   },
   gender: {
     type: String,
-    default: 'Male'
+    default: ''
   },
   bloodGroup: {
     type: String,
-    default: 'O+'
+    default: ''
   },
   location: {
     type: String,
-    default: 'Gurugram, Haryana'
+    default: ''
   },
   address: {
     type: String,
-    default: 'MG Road, Gurugram, Haryana'
+    default: ''
   },
   city: {
     type: String,
-    default: 'Gurugram'
+    default: ''
   },
   stateVal: {
     type: String,
-    default: 'Haryana'
+    default: ''
   },
   pinCode: {
     type: String,
-    default: '122001'
+    default: ''
   },
   country: {
     type: String,
-    default: 'India'
+    default: ''
   },
   patientId: String,
   emergencyContact: {
@@ -128,27 +128,27 @@ const patientSchema = new mongoose.Schema({
   },
   smoking: {
     type: String,
-    default: 'Non-smoker'
+    default: ''
   },
   alcohol: {
     type: String,
-    default: 'Occasionally'
+    default: ''
   },
   height: {
     type: String,
-    default: '175 cm'
+    default: ''
   },
   weight: {
     type: String,
-    default: '78 kg'
+    default: ''
   },
   pastSurgeries: {
     type: String,
-    default: 'None'
+    default: ''
   },
   medicalConditions: {
     type: String,
-    default: 'Hypertension, Type 2 Diabetes'
+    default: ''
   },
   medicalDocuments: [{
     title: { type: String, required: true },
@@ -161,7 +161,7 @@ const patientSchema = new mongoose.Schema({
     approach: { type: String, default: '' },
     frequency: { type: String, default: '' },
     duration: { type: String, default: '' },
-    plannedSessions: { type: Number, default: 12 },
+    plannedSessions: { type: Number, default: 0 },
     status: { type: String, enum: ['Active', 'Completed', 'None'], default: 'None' }
   },
   status: {

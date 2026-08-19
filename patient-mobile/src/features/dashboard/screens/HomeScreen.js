@@ -41,7 +41,7 @@ export default function HomeScreen({
           iconColor: '#137333',
           iconBg: '#E6F4EA'
         });
-      } else if (appt.status === 'Scheduled') {
+      } else if (appt.status === 'Scheduled' || appt.status === 'CONFIRMED') {
         activities.push({
           id: `appt_scheduled_${appt._id}`,
           type: 'appointment_scheduled',
@@ -97,8 +97,9 @@ export default function HomeScreen({
     return activities.slice(0, 5);
   };
 
-  const scheduledAppts = appointments.filter(a => a.status === 'Scheduled');
+  const scheduledAppts = appointments.filter(a => a.status === 'Scheduled' || a.status === 'CONFIRMED');
   const nextAppt = scheduledAppts.length > 0 ? scheduledAppts[0] : null;
+  const nextApptFee = nextAppt ? (nextAppt.appointmentFee !== undefined && nextAppt.appointmentFee !== null ? nextAppt.appointmentFee : (nextAppt.therapist?.appointmentFee || 0)) : 0;
 
   return (
     <View style={styles.viewContainer}>
@@ -191,12 +192,12 @@ export default function HomeScreen({
                 <MaterialCommunityIcons name="alert-circle-outline" size={24} color={Colors.warning} />
               </View>
               <View style={styles.pendingInfo}>
-                <Text style={styles.pendingTitle}>Payment Pending (₹{nextAppt.appointmentFee || 500})</Text>
+                <Text style={styles.pendingTitle}>Payment Pending ₹{nextApptFee}</Text>
                 <Text style={styles.pendingSubtitle}>Complete payment to confirm</Text>
               </View>
               <TouchableOpacity 
                 style={styles.payButton}
-                onPress={() => handlePayOnlineMobile(nextAppt._id, nextAppt.appointmentFee)}
+                onPress={() => handlePayOnlineMobile(nextAppt._id, nextApptFee)}
               >
                 <Text style={styles.payButtonText}>Pay Online</Text>
               </TouchableOpacity>

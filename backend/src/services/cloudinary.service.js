@@ -1,5 +1,5 @@
 const cloudinary = require('cloudinary').v2;
-const config = require('../config/config');
+const config = require('../config/env');
 
 cloudinary.config({
   cloud_name: config.cloudinaryCloudName,

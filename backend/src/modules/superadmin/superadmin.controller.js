@@ -1,18 +1,18 @@
 const mongoose = require('mongoose');
-const Clinic = require('../clinics/clinic.model');
-const ClinicBranch = require('../clinics/branch.model');
-const User = require('../users/user.model');
-const Patient = require('../patients/patient.model');
-const Appointment = require('../appointments/appointment.model');
-const Payment = require('../payments/payment.model');
+const Clinic = require('../../models/Clinic');
+const ClinicBranch = require('../../models/Branch');
+const User = require('../../models/User');
+const Patient = require('../../models/Patient');
+const Appointment = require('../../models/Appointment');
+const Payment = require('../../models/Payment');
 
 // SuperAdmin Specific Models
-const AuditLog = require('./auditLog.model');
-const SystemNotification = require('./systemNotification.model');
-const SubscriptionPlan = require('./subscriptionPlan.model');
-const SubscriptionInvoice = require('./subscriptionInvoice.model');
-const GlobalExerciseTemplate = require('./globalExerciseTemplate.model');
-const PlatformSetting = require('./platformSetting.model');
+const AuditLog = require('../../models/AuditLog');
+const SystemNotification = require('../../models/SystemNotification');
+const SubscriptionPlan = require('../../models/SubscriptionPlan');
+const SubscriptionInvoice = require('../../models/SubscriptionInvoice');
+const GlobalExerciseTemplate = require('../../models/GlobalExerciseTemplate');
+const PlatformSetting = require('../../models/PlatformSetting');
 
 const auditHelper = require('./audit.helper');
 

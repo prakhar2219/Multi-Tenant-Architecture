@@ -2,10 +2,10 @@ const mongoose = require('mongoose');
 const connectDB = require('../config/db');
 
 // Models
-const Clinic = require('../modules/clinics/clinic.model');
-const User = require('../modules/users/user.model');
-const Patient = require('../modules/patients/patient.model');
-const Appointment = require('../modules/appointments/appointment.model');
+const Clinic = require('../models/Clinic');
+const User = require('../models/User');
+const Patient = require('../models/Patient');
+const Appointment = require('../models/Appointment');
 
 const runVerification = async () => {
   try {

@@ -11,62 +11,7 @@ import { styles } from '../../../theme/styles';
 import { Colors } from '../../../theme/colors';
 
 // Static past treatment plans mockup data as requested in Section 3
-const PAST_PLANS = [
-  {
-    _id: 'past-1',
-    title: 'Knee Rehabilitation Plan',
-    assignedBy: 'Dr. John Fletcher',
-    assignedRole: 'Doctor of Physical Therapy',
-    startDate: '01 Jan 2026',
-    endDate: '15 Mar 2026',
-    duration: '10 weeks',
-    diagnosis: 'Post-op ACL reconstruction rehabilitation and quadriceps atrophy.',
-    frequency: '3 sessions per week',
-    status: 'Completed',
-    plannedSessions: 30,
-    completedSessions: 30,
-    progressPercent: 100,
-    goals: [
-      'Restore full knee range of motion (extension & flexion)',
-      'Strengthen quadriceps and hamstring muscle groups',
-      'Re-establish neuromuscular control and joint stability',
-      'Gradual return to running and high-impact sports training'
-    ],
-    approaches: [
-      'Passive/Active knee mobilization therapy',
-      'Vastus Medialis Oblique (VMO) strengthening',
-      'Proprioception and balance board training',
-      'Cryotherapy and laser healing therapy'
-    ]
-  },
-  {
-    _id: 'past-2',
-    title: 'Neck Pain Management Plan',
-    assignedBy: 'Dr. Charlie Chiro',
-    assignedRole: 'Chiropractor',
-    startDate: '10 Oct 2025',
-    endDate: '20 Nov 2025',
-    duration: '4 weeks',
-    diagnosis: 'Cervical postural syndrome due to poor workstation ergonomics.',
-    frequency: '1 session per week',
-    status: 'Completed',
-    plannedSessions: 4,
-    completedSessions: 4,
-    progressPercent: 100,
-    goals: [
-      'Relieve mechanical neck stiffness and radiating headaches',
-      'Improve cervical range of motion and joint alignment',
-      'Correct forward head posture and cervical ergonomics',
-      'Strengthen deep neck flexors and upper back stabilizers'
-    ],
-    approaches: [
-      'Cervical spinal manipulation & adjustments',
-      'Trigger point dry needling & massage',
-      'Cervical traction and extension stretches',
-      'Ergonomic desk setup counseling'
-    ]
-  }
-];
+const PAST_PLANS = [];
 
 export default function TreatmentPlans({
   user,
@@ -79,37 +24,26 @@ export default function TreatmentPlans({
   const [selectedPlan, setSelectedPlan] = useState(null);
 
   // Parse active plan from user state
-  const activePlanTitle = user?.treatmentPlan?.condition || 'Lower Back Pain Rehabilitation';
-  const therapistName = user?.assignedTherapist?.name || 'Dr. Rahul Sharma';
-  const therapistRole = user?.assignedTherapist?.role || 'Senior Physiotherapist';
-  const startDateStr = '19 Aug 2026';
-  const durationStr = user?.treatmentPlan?.duration || '6 weeks';
-  const frequencyStr = user?.treatmentPlan?.frequency || '2 sessions per week';
-  const diagnosisStr = user?.injuryNotes || 'Chronic lumbar disc bulge with L4-S1 radiculopathy and moderate muscle spasm.';
+  const activePlanTitle = user?.treatmentPlan?.condition || 'General Rehabilitation';
+  const therapistName = user?.assignedTherapist?.name || 'Therapist';
+  const therapistRole = user?.assignedTherapist?.role || 'Physiotherapist';
+  const startDateStr = user?.treatmentPlan?.startDate ? new Date(user.treatmentPlan.startDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  const durationStr = user?.treatmentPlan?.duration || 'Not Set';
+  const frequencyStr = user?.treatmentPlan?.frequency || 'Not Set';
+  const diagnosisStr = user?.injuryNotes || 'No diagnosis recorded.';
 
   const goalsList = user?.treatmentPlan?.goals 
     ? user.treatmentPlan.goals.split(',').map(g => g.trim()).filter(Boolean)
-    : [
-        'Reduce lower back pain',
-        'Improve lumbar mobility',
-        'Increase core strength',
-        'Return to daily activities'
-      ];
+    : [];
 
   const approachesList = user?.treatmentPlan?.approach
     ? user.treatmentPlan.approach.split(',').map(a => a.trim()).filter(Boolean)
-    : [
-        'Manual therapy',
-        'Therapeutic exercises',
-        'Posture correction',
-        'Core strengthening',
-        'Education program'
-      ];
+    : [];
 
   // Dynamic progress calculation as specified in Section 6
-  const plannedSessions = user?.treatmentPlan?.plannedSessions || 12;
-  const completedSessions = visits.filter(v => v.status === 'Completed').length || 8;
-  const progressPercent = Math.min(100, Math.round((completedSessions / plannedSessions) * 100));
+  const plannedSessions = user?.treatmentPlan?.plannedSessions || 0;
+  const completedSessions = visits.filter(v => v.status === 'Completed').length || 0;
+  const progressPercent = plannedSessions > 0 ? Math.min(100, Math.round((completedSessions / plannedSessions) * 100)) : 0;
   const remainingSessions = Math.max(0, plannedSessions - completedSessions);
 
   const activePlanData = {
@@ -395,12 +329,14 @@ export default function TreatmentPlans({
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>Goals</Text>
                   </View>
                   <View style={{ gap: 4 }}>
-                    {goalsList.slice(0, 4).map((goal, i) => (
+                    {goalsList.length > 0 ? goalsList.slice(0, 4).map((goal, i) => (
                       <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                         <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: Colors.primary, marginRight: 6, marginTop: 6 }} />
                         <Text style={{ flex: 1, fontSize: 11, color: '#475569', lineHeight: 15 }}>{goal}</Text>
                       </View>
-                    ))}
+                    )) : (
+                      <Text style={{ fontSize: 11, color: '#94A3B8', fontStyle: 'italic' }}>None specified</Text>
+                    )}
                   </View>
                 </View>
 
@@ -410,12 +346,14 @@ export default function TreatmentPlans({
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>Treatment Approach</Text>
                   </View>
                   <View style={{ gap: 4 }}>
-                    {approachesList.slice(0, 5).map((appr, i) => (
+                    {approachesList.length > 0 ? approachesList.slice(0, 5).map((appr, i) => (
                       <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                         <MaterialCommunityIcons name="check-circle-outline" size={12} color={Colors.primary} style={{ marginRight: 4, marginTop: 2 }} />
                         <Text style={{ flex: 1, fontSize: 11, color: '#475569', lineHeight: 15 }}>{appr}</Text>
                       </View>
-                    ))}
+                    )) : (
+                      <Text style={{ fontSize: 11, color: '#94A3B8', fontStyle: 'italic' }}>None specified</Text>
+                    )}
                   </View>
                 </View>
               </View>
@@ -495,7 +433,7 @@ export default function TreatmentPlans({
           <View style={{ marginTop: 24 }}>
             <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 12 }}>Past Treatment Plans</Text>
             
-            {PAST_PLANS.map((plan) => (
+            {PAST_PLANS.length > 0 ? PAST_PLANS.map((plan) => (
               <TouchableOpacity 
                 key={plan._id}
                 style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#F1F5F9', marginBottom: 10 }}
@@ -515,7 +453,9 @@ export default function TreatmentPlans({
                 <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '600', marginRight: 2 }}>View Plan</Text>
                 <MaterialCommunityIcons name="chevron-right" size={16} color={Colors.primary} />
               </TouchableOpacity>
-            ))}
+            )) : (
+              <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic', marginTop: 4 }}>No past treatment plans on record.</Text>
+            )}
           </View>
         </View>
       )}
@@ -525,7 +465,7 @@ export default function TreatmentPlans({
         <View>
           <Text style={{ fontSize: 14, fontWeight: '700', color: '#64748B', marginBottom: 12 }}>Your Past Treatment Plans</Text>
           
-          {PAST_PLANS.map((plan) => (
+          {PAST_PLANS.length > 0 ? PAST_PLANS.map((plan) => (
             <TouchableOpacity 
               key={plan._id}
               style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#F1F5F9', marginBottom: 10 }}
@@ -545,7 +485,9 @@ export default function TreatmentPlans({
               <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600', marginRight: 2 }}>View Plan</Text>
               <MaterialCommunityIcons name="chevron-right" size={16} color={Colors.primary} />
             </TouchableOpacity>
-          ))}
+          )) : (
+            <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic', marginTop: 4 }}>No past treatment plans on record.</Text>
+          )}
         </View>
       )}
 

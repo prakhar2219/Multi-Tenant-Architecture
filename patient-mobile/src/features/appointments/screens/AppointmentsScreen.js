@@ -11,6 +11,16 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { styles } from '../../../theme/styles';
 import { Colors } from '../../../theme/colors';
+const formatTime12Hour = (timeStr) => {
+  if (!timeStr) return '';
+  const [hoursStr, minutesStr] = timeStr.split(':');
+  const hours = parseInt(hoursStr, 10);
+  const minutes = parseInt(minutesStr, 10);
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  const displayMinutes = String(minutes).padStart(2, '0');
+  return `${displayHours}:${displayMinutes} ${ampm}`;
+};
 
 export default function AppointmentsScreen({
   user,
@@ -44,6 +54,7 @@ export default function AppointmentsScreen({
   bookingNotes,
   setBookingNotes,
   availableDates = [],
+  availableSlots = [],
   handleSelectTherapist,
   handleSubmitRequest,
   handlePayOnlineMobile,
@@ -115,7 +126,7 @@ export default function AppointmentsScreen({
             <View style={{ alignItems: 'center', marginBottom: 24, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
               <Image source={require('../../../../assets/logo.png')} style={{ width: 120, height: 40 }} resizeMode="contain" />
               <Text style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 4 }}>
-                {new Date(invoiceAppointment.date).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} • {new Date(invoiceAppointment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {new Date(invoiceAppointment.date).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} • {invoiceAppointment.startTime ? formatTime12Hour(invoiceAppointment.startTime) : ''}
               </Text>
             </View>
 
@@ -123,7 +134,7 @@ export default function AppointmentsScreen({
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: Colors.textSecondary, textTransform: 'uppercase' }}>Bill To</Text>
                 <Text style={{ fontSize: 15, fontWeight: '700', color: Colors.primaryDark, marginTop: 2 }}>{user.name}</Text>
-                <Text style={{ fontSize: 13, color: Colors.textSecondary, marginTop: 1 }}>{user.phoneNumber || '+91 98765 43210'}</Text>
+                <Text style={{ fontSize: 13, color: Colors.textSecondary, marginTop: 1 }}>{user.phone || user.phoneNumber || '+91 98765 43210'}</Text>
               </View>
               <View style={{ flex: 1, alignItems: 'flex-end' }}>
                 <Text style={{ fontSize: 12, color: Colors.textSecondary, textTransform: 'uppercase', textAlign: 'right' }}>Therapist</Text>
@@ -198,7 +209,7 @@ export default function AppointmentsScreen({
                 📅 Date: <Text style={{ fontWeight: '600', color: Colors.primaryDark }}>{new Date(paymentAppointment.date).toLocaleDateString()}</Text>
               </Text>
               <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
-                ⏰ Time: <Text style={{ fontWeight: '600', color: Colors.primaryDark }}>{new Date(paymentAppointment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+                ⏰ Time: <Text style={{ fontWeight: '600', color: Colors.primaryDark }}>{paymentAppointment.startTime ? formatTime12Hour(paymentAppointment.startTime) : ''}</Text>
               </Text>
               <Text style={{ fontSize: 13, color: Colors.textSecondary }}>
                 📍 Branch: <Text style={{ fontWeight: '600', color: Colors.primaryDark }}>{paymentAppointment.branch?.name}</Text>
@@ -279,7 +290,7 @@ export default function AppointmentsScreen({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                 <Text style={{ fontSize: 13, color: Colors.textSecondary }}>Time</Text>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.primaryDark }}>
-                  {new Date(selectedAppointment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  {selectedAppointment.startTime ? formatTime12Hour(selectedAppointment.startTime) : ''}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
@@ -485,9 +496,10 @@ export default function AppointmentsScreen({
               {availableDates.length === 0 ? (
                 <Text style={[styles.noDataText, { marginBottom: 16 }]}>No available dates found.</Text>
               ) : (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', paddingVertical: 5, marginBottom: 16 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={true} nestedScrollEnabled={true} contentContainerStyle={{ paddingVertical: 5 }} style={{ marginBottom: 16 }}>
                   {availableDates.map((dateStr, idx) => {
-                    const dateObj = new Date(dateStr);
+                    const [year, month, day] = dateStr.split('-').map(Number);
+                    const dateObj = new Date(year, month - 1, day);
                     const isSelected = selectedRequestedDate === dateStr;
                     return (
                       <TouchableOpacity
@@ -520,30 +532,37 @@ export default function AppointmentsScreen({
               )}
 
               <Text style={[styles.label, { fontSize: 13, marginBottom: 8 }]}>Select Preferred Time Slot</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
-                {["09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "02:00 PM", "02:30 PM", "03:00 PM"].map((slot, idx) => {
-                  const isSelected = selectedTimeSlot === slot;
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={{
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
-                        borderRadius: 8,
-                        borderWidth: 1,
-                        borderColor: isSelected ? Colors.primary : '#E2E8F0',
-                        backgroundColor: isSelected ? Colors.primary : Colors.white,
-                        minWidth: '29%'
-                      }}
-                      onPress={() => setSelectedTimeSlot(slot)}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? Colors.white : Colors.primaryDark, textAlign: 'center' }}>
-                        {slot}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              {availableSlots.length === 0 ? (
+                <Text style={[styles.noDataText, { marginBottom: 20 }]}>No slots available for this date.</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
+                  {availableSlots.map((slot, idx) => {
+                    const isSelected = selectedTimeSlot === slot.time;
+                    const isBooked = !slot.available;
+                    return (
+                      <TouchableOpacity
+                        key={idx}
+                        disabled={isBooked}
+                        style={{
+                          paddingVertical: 10,
+                          paddingHorizontal: 12,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: isSelected ? Colors.primary : isBooked ? '#e2e8f0' : '#E2E8F0',
+                          backgroundColor: isSelected ? Colors.primary : isBooked ? '#f1f5f9' : Colors.white,
+                          minWidth: '29%',
+                          opacity: isBooked ? 0.5 : 1
+                        }}
+                        onPress={() => setSelectedTimeSlot(slot.time)}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? Colors.white : isBooked ? '#94a3b8' : Colors.primaryDark, textAlign: 'center' }}>
+                          {slot.time}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
 
               <TouchableOpacity 
                 style={[styles.primaryButton, { width: '100%', marginTop: 0, opacity: (selectedRequestedDate && selectedTimeSlot) ? 1 : 0.5 }]}
@@ -671,8 +690,8 @@ export default function AppointmentsScreen({
             <View style={{ gap: 12 }}>
               {(() => {
                 const upcomingItems = [
-                  ...appointments.filter(a => a.status === 'Scheduled').map(appt => ({ ...appt, isApproved: true })),
-                  ...appointmentRequests.filter(r => r.status === 'Pending').map(req => ({ ...req, isApproved: false }))
+                  ...appointments.filter(a => a.status === 'Scheduled' || a.status === 'CONFIRMED').map(appt => ({ ...appt, isApproved: true })),
+                  ...appointmentRequests.filter(r => r.status === 'Pending' || r.status === 'REJECTED').map(req => ({ ...req, isApproved: false }))
                 ];
                 upcomingItems.sort((a, b) => new Date(a.date || a.requestedDate) - new Date(b.date || b.requestedDate));
 
@@ -700,13 +719,13 @@ export default function AppointmentsScreen({
                           <Text style={{ fontSize: 13, color: Colors.textSecondary, marginTop: 2 }}>Physiotherapist</Text>
                         </View>
                         <View style={{
-                          backgroundColor: item.isApproved ? '#E6F7F4' : '#FFFBEB',
+                          backgroundColor: item.isApproved ? '#E6F7F4' : (item.status === 'REJECTED' ? '#FEF2F2' : '#FFFBEB'),
                           borderRadius: 20,
                           paddingHorizontal: 10,
                           paddingVertical: 4,
                         }}>
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: item.isApproved ? Colors.primary : Colors.warning }}>
-                            {item.isApproved ? 'Upcoming' : 'Pending'}
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: item.isApproved ? Colors.primary : (item.status === 'REJECTED' ? '#EF4444' : Colors.warning) }}>
+                            {item.isApproved ? 'Upcoming' : (item.status === 'REJECTED' ? 'Declined' : 'Pending')}
                           </Text>
                         </View>
                       </View>
@@ -720,7 +739,7 @@ export default function AppointmentsScreen({
                           <MaterialCommunityIcons name="calendar-outline" size={18} color={Colors.primary} />
                           <Text style={{ fontSize: 14, color: '#475569', fontWeight: '500' }}>
                             {item.isApproved ? '' : 'Preferred: '}
-                            {dateVal.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} • {dateVal.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {dateVal.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} • {item.startTime ? formatTime12Hour(item.startTime) : ''}
                           </Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -742,7 +761,7 @@ export default function AppointmentsScreen({
                                 setPaymentAppointment(item);
                               }}
                             >
-                              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Pay Now (₹{item.appointmentFee || 500})</Text>
+                              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>Pay Now ₹{item.appointmentFee !== undefined && item.appointmentFee !== null ? item.appointmentFee : (item.therapist?.appointmentFee || 0)}</Text>
                             </TouchableOpacity>
                           ) : (
                             <TouchableOpacity 
@@ -754,6 +773,22 @@ export default function AppointmentsScreen({
                             >
                               <Text style={{ color: Colors.primary, fontWeight: '700', fontSize: 14 }}>View Invoice</Text>
                             </TouchableOpacity>
+                          )}
+                        </View>
+                      ) : item.status === 'REJECTED' ? (
+                        <View style={{ backgroundColor: '#FEF2F2', borderRadius: 12, padding: 12, marginTop: 4, borderLeftWidth: 4, borderLeftColor: '#EF4444' }}>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: '#B91C1C', marginBottom: 4 }}>
+                            Request Declined
+                          </Text>
+                          {item.rejectionReason && (
+                            <Text style={{ fontSize: 12, color: '#7F1D1D', marginBottom: 6 }}>
+                              Reason: {item.rejectionReason}
+                            </Text>
+                          )}
+                          {item.suggestedDates && item.suggestedDates.length > 0 && (
+                            <Text style={{ fontSize: 12, color: '#7F1D1D', fontWeight: '600' }}>
+                              Suggested alternatives: {item.suggestedDates.join(', ')}
+                            </Text>
                           )}
                         </View>
                       ) : (

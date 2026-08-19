@@ -1,5 +1,5 @@
-const Prescription = require('./prescription.model');
-const Patient = require('../patients/patient.model');
+const Prescription = require('../../models/Prescription');
+const Patient = require('../../models/Patient');
 
 // @desc    Get all prescriptions (scoped by tenant and optionally by patient)
 // @route   GET /api/v1/prescriptions

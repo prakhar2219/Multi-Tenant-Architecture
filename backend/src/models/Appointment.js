@@ -31,8 +31,24 @@ const appointmentSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Scheduled', 'Checked In', 'In Session', 'Completed', 'Cancelled', 'Missed'],
+    enum: ['REQUESTED', 'CONFIRMED', 'REJECTED', 'RESCHEDULED', 'Scheduled', 'Checked In', 'In Session', 'Completed', 'Cancelled', 'Missed'],
     default: 'Scheduled'
+  },
+  startTime: String,
+  endTime: String,
+  requestedAt: {
+    type: Date,
+    default: Date.now
+  },
+  approvedAt: Date,
+  approvedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  slotKey: {
+    type: String,
+    sparse: true,
+    unique: true
   },
   appointmentFee: {
     type: Number,
@@ -53,7 +69,28 @@ const appointmentSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  checkInStatus: {
+    type: String,
+    enum: ['NOT_CHECKED_IN', 'CHECKED_IN'],
+    default: 'NOT_CHECKED_IN'
+  },
+  checkedInAt: {
+    type: Date,
+    default: null
+  },
+  checkedInBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  sessionStatus: {
+    type: String,
+    enum: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'],
+    default: 'NOT_STARTED'
+  },
   notes: String,
+  rejectionReason: String,
+  suggestedDates: [String],
   createdAt: {
     type: Date,
     default: Date.now

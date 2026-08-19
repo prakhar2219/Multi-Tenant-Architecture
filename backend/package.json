@@ -2,10 +2,10 @@
   "name": "multi-tenant-healthcare-backend",
   "version": "1.0.0",
   "description": "Backend API for Multi-Tenant Physiotherapy & Chiropractic Clinic Management System",
-  "main": "src/index.js",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js"
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

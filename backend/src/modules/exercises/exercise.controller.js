@@ -1,5 +1,5 @@
-const Exercise = require('./exercise.model');
-const Patient = require('../patients/patient.model');
+const Exercise = require('../../models/Exercise');
+const Patient = require('../../models/Patient');
 
 // @desc    Get all exercises in clinic tenant (optionally filter by patient)
 // @route   GET /api/v1/exercises

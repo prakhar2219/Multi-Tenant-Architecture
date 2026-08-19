@@ -21,109 +21,7 @@ const getParsedDate = (dateVal) => {
   return { day, monthYear, dayName };
 };
 
-// Hardcoded mockup data as specified in the UI screenshot
-const MOCK_VISITS = [
-  {
-    _id: 'mock-1',
-    visitId: 'VIS-1024',
-    date: '2026-08-19T10:30:00.000Z',
-    startTime: '10:30 AM',
-    endTime: '11:30 AM',
-    visitType: 'Physiotherapy Session',
-    therapist: { name: 'Dr. Rahul Sharma', role: 'Senior Physiotherapist' },
-    branch: { name: 'Apollo Clinics - Branch 1' },
-    bodyArea: 'Lower Back',
-    description: 'Manual therapy, stretching, core strengthening exercises.',
-    duration: 60,
-    status: 'Completed',
-    treatmentProvided: 'Manual therapy, Lumbar mobilization, Stretching, Core strengthening',
-    exercisesAssignedCount: 4,
-    treatmentPlanTitle: 'Lower Back Rehabilitation',
-    invoiceAmount: 500,
-    invoiceStatus: 'Paid',
-    doctorAvatar: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&auto=format&fit=crop&q=60'
-  },
-  {
-    _id: 'mock-2',
-    visitId: 'VIS-1023',
-    date: '2026-08-12T11:00:00.000Z',
-    startTime: '11:00 AM',
-    endTime: '11:45 AM',
-    visitType: 'Physiotherapy Session',
-    therapist: { name: 'Dr. Neha Verma', role: 'Physiotherapist' },
-    branch: { name: 'Apollo Clinics - Branch 1' },
-    bodyArea: 'Lower Back',
-    description: 'Heat therapy, mobilization, hamstring stretches.',
-    duration: 45,
-    status: 'Completed',
-    treatmentProvided: 'Heat therapy, Joint mobilization, Hamstring stretches',
-    exercisesAssignedCount: 3,
-    treatmentPlanTitle: 'Lumbar Flexion Care',
-    invoiceAmount: 500,
-    invoiceStatus: 'Paid',
-    doctorAvatar: 'https://images.unsplash.com/photo-1594824813573-246434de83fb?w=100&auto=format&fit=crop&q=60'
-  },
-  {
-    _id: 'mock-3',
-    visitId: 'VIS-1022',
-    date: '2026-08-05T10:00:00.000Z',
-    startTime: '10:00 AM',
-    endTime: '10:45 AM',
-    visitType: 'Physiotherapy Session',
-    therapist: { name: 'Dr. Rahul Sharma', role: 'Senior Physiotherapist' },
-    branch: { name: 'Apollo Clinics - Branch 1' },
-    bodyArea: 'Lower Back',
-    description: 'Ultrasound therapy, core exercises, posture training.',
-    duration: 45,
-    status: 'Completed',
-    treatmentProvided: 'Ultrasound therapy, Core activation, Postural correction guidance',
-    exercisesAssignedCount: 3,
-    treatmentPlanTitle: 'Lower Back Rehabilitation',
-    invoiceAmount: 500,
-    invoiceStatus: 'Paid',
-    doctorAvatar: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&auto=format&fit=crop&q=60'
-  },
-  {
-    _id: 'mock-4',
-    visitId: 'VIS-1021',
-    date: '2026-07-28T11:30:00.000Z',
-    startTime: '11:30 AM',
-    endTime: '12:00 PM',
-    visitType: 'Chiropractic Adjustment',
-    therapist: { name: 'Dr. Neha Verma', role: 'Physiotherapist' },
-    branch: { name: 'Apollo Clinics - Branch 1' },
-    bodyArea: 'Spine',
-    description: 'Spinal adjustment, muscle release, home care advice.',
-    duration: 30,
-    status: 'Completed',
-    treatmentProvided: 'Spinal manipulation, Myofascial release therapy, Ergonomic advice',
-    exercisesAssignedCount: 2,
-    treatmentPlanTitle: 'Spinal Realignment Care',
-    invoiceAmount: 600,
-    invoiceStatus: 'Paid',
-    doctorAvatar: 'https://images.unsplash.com/photo-1594824813573-246434de83fb?w=100&auto=format&fit=crop&q=60'
-  },
-  {
-    _id: 'mock-5',
-    visitId: 'VIS-1020',
-    date: '2026-07-21T10:00:00.000Z',
-    startTime: '10:00 AM',
-    endTime: '11:00 AM',
-    visitType: 'Initial Assessment',
-    therapist: { name: 'Dr. Rahul Sharma', role: 'Senior Physiotherapist' },
-    branch: { name: 'Apollo Clinics - Branch 1' },
-    bodyArea: 'Lower Back',
-    description: 'Physical assessment, mobility tests, pain evaluation.',
-    duration: 60,
-    status: 'Completed',
-    treatmentProvided: 'Clinical physical examination, Range of motion testing, Pain rating index mapping',
-    exercisesAssignedCount: 4,
-    treatmentPlanTitle: 'Lower Back Rehabilitation',
-    invoiceAmount: 500,
-    invoiceStatus: 'Paid',
-    doctorAvatar: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&auto=format&fit=crop&q=60'
-  }
-];
+const MOCK_VISITS = [];
 
 export default function VisitHistory({
   user,
@@ -162,7 +60,7 @@ export default function VisitHistory({
     return yr === 2026;
   }).length;
   
-  let lastVisitDateStr = '19 Aug 2026';
+  let lastVisitDateStr = 'N/A';
   if (allVisitsList.length > 0) {
     const sorted = [...allVisitsList].sort((a, b) => new Date(b.date) - new Date(a.date));
     lastVisitDateStr = new Date(sorted[0].date).toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });

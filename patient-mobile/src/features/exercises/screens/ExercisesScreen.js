@@ -59,7 +59,7 @@ export default function ExercisesScreen({
             <View style={{ gap: 10, marginBottom: 20 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                 <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Sets</Text>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>3</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>{selectedExercise.sets || 3}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                 <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Repetitions</Text>
@@ -67,11 +67,11 @@ export default function ExercisesScreen({
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                 <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Rest Time</Text>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>30 sec</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>{selectedExercise.restTime || '30 sec'}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
                 <Text style={{ fontSize: 14, color: Colors.textSecondary }}>Equipment</Text>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>None</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.primaryDark }}>{selectedExercise.equipment || 'None'}</Text>
               </View>
             </View>
 

@@ -52,6 +52,18 @@ const exerciseSchema = new mongoose.Schema({
     type: String, // e.g. "3 sets of 12 reps"
     required: true
   },
+  sets: {
+    type: Number,
+    default: 3
+  },
+  restTime: {
+    type: String,
+    default: '30 sec'
+  },
+  equipment: {
+    type: String,
+    default: 'None'
+  },
   frequency: {
     type: String, // e.g. "Daily", "2x per day"
     required: true

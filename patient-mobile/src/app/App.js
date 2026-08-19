@@ -100,6 +100,7 @@ export default function AppOrchestrator() {
   const [appointmentRequests, setAppointmentRequests] = useState([]);
   const [therapists, setTherapists] = useState([]);
   const [availableDates, setAvailableDates] = useState([]);
+  const [availableSlots, setAvailableSlots] = useState([]);
   const [selectedTherapistId, setSelectedTherapistId] = useState('');
   const [selectedRequestedDate, setSelectedRequestedDate] = useState('');
   const [isBooking, setIsBooking] = useState(false);
@@ -565,6 +566,9 @@ export default function AppOrchestrator() {
   const initializeEmergencyContacts = (userData) => {
     if (!userData) return userData;
     const processed = { ...userData, id: userData._id || userData.id };
+    if (processed.phone) {
+      processed.phoneNumber = processed.phone;
+    }
     if (!processed.emergencyContacts || processed.emergencyContacts.length === 0) {
       processed.emergencyContacts = [
         {
@@ -689,6 +693,7 @@ export default function AppOrchestrator() {
   const handleSelectTherapist = async (therapistId) => {
     setSelectedTherapistId(therapistId);
     setSelectedRequestedDate('');
+    setAvailableSlots([]);
     if (!therapistId) {
       setAvailableDates([]);
       return;
@@ -701,32 +706,33 @@ export default function AppOrchestrator() {
     }
   };
 
+  const handleSelectRequestedDate = async (dateStr) => {
+    setSelectedRequestedDate(dateStr);
+    setSelectedTimeSlot('');
+    if (!dateStr || !selectedTherapistId) {
+      setAvailableSlots([]);
+      return;
+    }
+    try {
+      const dateOnly = dateStr.split('T')[0];
+      const res = await wrapApiFetch(`/appointments/therapists/${selectedTherapistId}/slots?date=${dateOnly}`);
+      setAvailableSlots(res.data);
+    } catch (err) {
+      Alert.alert('Error', 'Failed to fetch therapist slots: ' + err.message);
+    }
+  };
+
   const handleSubmitRequest = async () => {
-    if (!selectedTherapistId || !selectedRequestedDate) {
-      Alert.alert('Error', 'Please select a therapist and date');
+    if (!selectedTherapistId || !selectedRequestedDate || !selectedTimeSlot) {
+      Alert.alert('Error', 'Please select a therapist, date and slot');
       return;
     }
     setLoading(true);
     try {
+      const selectedSlot = availableSlots.find(s => s.time === selectedTimeSlot);
       let finalRequestedDate = selectedRequestedDate;
-      if (selectedTimeSlot) {
-        try {
-          const combinedDate = new Date(selectedRequestedDate);
-          const [time, modifier] = selectedTimeSlot.split(' ');
-          let [hours, minutes] = time.split(':');
-          hours = parseInt(hours, 10);
-          minutes = parseInt(minutes, 10);
-          if (modifier === 'PM' && hours < 12) {
-            hours += 12;
-          }
-          if (modifier === 'AM' && hours === 12) {
-            hours = 0;
-          }
-          combinedDate.setHours(hours, minutes, 0, 0);
-          finalRequestedDate = combinedDate.toISOString();
-        } catch (e) {
-          console.error("Time slot parsing error:", e);
-        }
+      if (selectedSlot && selectedSlot.start) {
+        finalRequestedDate = new Date(selectedSlot.start).toISOString();
       }
 
       const notesText = `Reason: ${bookingReason}${bookingNotes ? ` | Notes: ${bookingNotes}` : ''}`;
@@ -756,6 +762,7 @@ export default function AppOrchestrator() {
       setReRequestingRequestId(null);
       setSelectedTherapistId('');
       setSelectedRequestedDate('');
+      setAvailableSlots([]);
       fetchDashboardData();
     } catch (err) {
       Alert.alert('Error', err.message);
@@ -876,6 +883,7 @@ export default function AppOrchestrator() {
           country: editCountry,
           allergies: editAllergies,
           relevantClinicalInfo: editMedicalConditions,
+          medicalConditions: editMedicalConditions,
           bloodGroup: editBloodGroup,
           height: editHeight,
           weight: editWeight
@@ -884,6 +892,7 @@ export default function AppOrchestrator() {
       setUser(prev => ({
         ...prev,
         name: res.data.name,
+        phone: res.data.phone || editPhone,
         phoneNumber: res.data.phone || editPhone,
         dob: res.data.dob || editDob,
         gender: res.data.gender || editGender,
@@ -895,6 +904,7 @@ export default function AppOrchestrator() {
         country: res.data.country || editCountry,
         allergies: res.data.allergies || editAllergies,
         relevantClinicalInfo: res.data.relevantClinicalInfo || editMedicalConditions,
+        medicalConditions: res.data.medicalConditions || editMedicalConditions,
         bloodGroup: res.data.bloodGroup || editBloodGroup,
         height: res.data.height || editHeight,
         weight: res.data.weight || editWeight
@@ -962,7 +972,7 @@ export default function AppOrchestrator() {
           iconColor: '#137333',
           iconBg: '#E6F4EA'
         });
-      } else if (appt.status === 'Scheduled') {
+      } else if (appt.status === 'Scheduled' || appt.status === 'CONFIRMED') {
         activities.push({
           id: `appt_scheduled_${appt._id}`,
           title: 'Appointment Scheduled',
@@ -1417,7 +1427,7 @@ export default function AppOrchestrator() {
               selectedTherapistId={selectedTherapistId}
               setSelectedTherapistId={setSelectedTherapistId}
               selectedRequestedDate={selectedRequestedDate}
-              setSelectedRequestedDate={setSelectedRequestedDate}
+              setSelectedRequestedDate={handleSelectRequestedDate}
               selectedTimeSlot={selectedTimeSlot}
               setSelectedTimeSlot={setSelectedTimeSlot}
               bookingReason={bookingReason}
@@ -1425,6 +1435,7 @@ export default function AppOrchestrator() {
               bookingNotes={bookingNotes}
               setBookingNotes={setBookingNotes}
               availableDates={availableDates}
+              availableSlots={availableSlots}
               handleSelectTherapist={handleSelectTherapist}
               handleSubmitRequest={handleSubmitRequest}
               handlePayOnlineMobile={handlePayOnlineMobile}

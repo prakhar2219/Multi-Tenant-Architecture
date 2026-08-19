@@ -51,7 +51,7 @@ export default function RecentActivityModal({
                   iconColor: '#137333',
                   iconBg: '#E6F4EA'
                 });
-              } else if (appt.status === 'Scheduled') {
+              } else if (appt.status === 'Scheduled' || appt.status === 'CONFIRMED') {
                 activities.push({
                   id: `appt_scheduled_${appt._id}`,
                   type: 'appointment_scheduled',

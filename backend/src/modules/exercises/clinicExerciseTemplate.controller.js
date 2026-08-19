@@ -1,5 +1,5 @@
-const ClinicExerciseTemplate = require('./clinicExerciseTemplate.model');
-const GlobalExerciseTemplate = require('../superadmin/globalExerciseTemplate.model');
+const ClinicExerciseTemplate = require('../../models/ClinicExerciseTemplate');
+const GlobalExerciseTemplate = require('../../models/GlobalExerciseTemplate');
 const auditHelper = require('../superadmin/audit.helper');
 
 // @desc    Get all clinic exercise templates

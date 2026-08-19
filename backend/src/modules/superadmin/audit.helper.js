@@ -1,5 +1,5 @@
-const AuditLog = require('./auditLog.model');
-const User = require('../users/user.model');
+const AuditLog = require('../../models/AuditLog');
+const User = require('../../models/User');
 
 exports.logEvent = async (userEmail, clinicId, action, resource, result, ip) => {
   try {

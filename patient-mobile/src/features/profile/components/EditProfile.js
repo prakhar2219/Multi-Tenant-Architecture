@@ -324,60 +324,32 @@ export default function EditProfile({
           </View>
         </View>
 
-        {/* Known Allergies (Read-Only: Controlled by Clinic) */}
+        {/* Known Allergies (Editable) */}
         <View style={{ marginBottom: 12 }}>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Known Allergies (Clinic Record)</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#F8FAFC', paddingHorizontal: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Known Allergies</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#FFFFFF', paddingHorizontal: 12 }}>
             <MaterialCommunityIcons name="alert-circle-outline" size={18} color="#94A3B8" style={{ marginRight: 8 }} />
             <TextInput 
-              style={{ flex: 1, height: 44, color: '#64748B', fontSize: 14 }} 
+              style={{ flex: 1, height: 44, color: Colors.primaryDark, fontSize: 14 }} 
               value={editAllergies} 
-              editable={false}
+              onChangeText={setEditAllergies}
               placeholder="None recorded"
             />
           </View>
-          <TouchableOpacity 
-            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, alignSelf: 'flex-end' }}
-            onPress={() => {
-              Alert.alert(
-                'Request Correction',
-                'To change clinical records like allergies or medical conditions, please contact your care team at the clinic, or submit a correction request to correction-request@carestack.com.'
-              );
-            }}
-          >
-            <MaterialCommunityIcons name="information-outline" size={12} color={Colors.primary} style={{ marginRight: 4 }} />
-            <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '700', textDecorationLine: 'underline' }}>
-              Request Correction
-            </Text>
-          </TouchableOpacity>
         </View>
 
-        {/* Medical Conditions (Read-Only: Controlled by Clinic) */}
-        <View style={{ marginBottom: 4 }}>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Medical Conditions (Clinic Record)</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#F8FAFC', paddingHorizontal: 12 }}>
+        {/* Medical Conditions (Editable) */}
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Medical Conditions</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#FFFFFF', paddingHorizontal: 12 }}>
             <MaterialCommunityIcons name="heart-flash" size={18} color="#94A3B8" style={{ marginRight: 8 }} />
             <TextInput 
-              style={{ flex: 1, height: 44, color: '#64748B', fontSize: 14 }} 
+              style={{ flex: 1, height: 44, color: Colors.primaryDark, fontSize: 14 }} 
               value={editMedicalConditions} 
-              editable={false}
+              onChangeText={setEditMedicalConditions}
               placeholder="None recorded"
             />
           </View>
-          <TouchableOpacity 
-            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, alignSelf: 'flex-end' }}
-            onPress={() => {
-              Alert.alert(
-                'Request Correction',
-                'To change clinical records like allergies or medical conditions, please contact your care team at the clinic, or submit a correction request to correction-request@carestack.com.'
-              );
-            }}
-          >
-            <MaterialCommunityIcons name="information-outline" size={12} color={Colors.primary} style={{ marginRight: 4 }} />
-            <Text style={{ fontSize: 11, color: Colors.primary, fontWeight: '700', textDecorationLine: 'underline' }}>
-              Request Correction
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 

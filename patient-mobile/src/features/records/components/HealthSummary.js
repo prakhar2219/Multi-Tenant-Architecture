@@ -75,11 +75,13 @@ export default function HealthSummary({
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Medical Conditions</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {(user.medicalConditions || 'Hypertension, Type 2 Diabetes').split(',').map((c, i) => (
+              {user.medicalConditions ? user.medicalConditions.split(',').map((c, i) => (
                 <View key={i} style={{ backgroundColor: '#F3E8FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
                   <Text style={{ fontSize: 10, color: '#6B21A8', fontWeight: '600' }}>{c.trim()}</Text>
                 </View>
-              ))}
+              )) : (
+                <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>None Recorded</Text>
+              )}
             </View>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
@@ -93,11 +95,13 @@ export default function HealthSummary({
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>Allergies</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {(user.allergies || 'Penicillin').split(',').map((a, i) => (
+              {user.allergies ? user.allergies.split(',').map((a, i) => (
                 <View key={i} style={{ backgroundColor: '#FFEDD5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
                   <Text style={{ fontSize: 10, color: '#C2410C', fontWeight: '600' }}>{a.trim()}</Text>
                 </View>
-              ))}
+              )) : (
+                <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>None Recorded</Text>
+              )}
             </View>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
@@ -110,9 +114,11 @@ export default function HealthSummary({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 2 }}>Current Medications</Text>
-            {(user.currentMedications || 'Amlodipine 5mg (Once daily), Metformin 500mg (Twice daily)').split(',').map((m, i) => (
+            {user.currentMedications ? user.currentMedications.split(',').map((m, i) => (
               <Text key={i} style={{ fontSize: 12, color: '#475569', marginTop: 2, lineHeight: 16 }}>{m.trim()}</Text>
-            ))}
+            )) : (
+              <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>None Recorded</Text>
+            )}
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
         </TouchableOpacity>
@@ -145,7 +151,7 @@ export default function HealthSummary({
             </View>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569' }}>Smoking Status</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.smoking || 'Non-smoker'}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.smoking || 'N/A'}</Text>
         </View>
 
         {/* Alcohol */}
@@ -156,7 +162,7 @@ export default function HealthSummary({
             </View>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569' }}>Alcohol Status</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.alcohol || 'Occasionally'}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.alcohol || 'N/A'}</Text>
         </View>
 
         {/* Height */}
@@ -167,7 +173,7 @@ export default function HealthSummary({
             </View>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569' }}>Height</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.height || '175 cm'}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.height || 'N/A'}</Text>
         </View>
 
         {/* Weight */}
@@ -178,7 +184,7 @@ export default function HealthSummary({
             </View>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569' }}>Weight</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.weight || '78 kg'}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.weight || 'N/A'}</Text>
         </View>
 
         {/* Blood Group */}
@@ -189,14 +195,14 @@ export default function HealthSummary({
             </View>
             <Text style={{ fontSize: 13, fontWeight: '600', color: '#475569' }}>Blood Group</Text>
           </View>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.bloodGroup || 'B+'}</Text>
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>{user.bloodGroup || 'N/A'}</Text>
         </View>
 
       </View>
 
       {/* Footnote */}
       <Text style={{ fontSize: 10, color: '#94A3B8', textAlign: 'center', marginBottom: 24 }}>
-        Last updated on 19 Aug 2025 by Dr. Rahul Sharma
+        Last updated: {user.updatedAt ? new Date(user.updatedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}
       </Text>
 
     </ScrollView>

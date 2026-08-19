@@ -1,57 +1,63 @@
-const AppointmentRequest = require('./appointmentRequest.model');
-const Appointment = require('./appointment.model');
-const Patient = require('../patients/patient.model');
-const User = require('../users/user.model');
-const ClinicBranch = require('../clinics/branch.model');
+const Appointment = require('../../models/Appointment');
+const Patient = require('../../models/Patient');
+const User = require('../../models/User');
+const ClinicBranch = require('../../models/Branch');
+const TherapistAvailability = require('../../models/TherapistAvailability');
+const Notification = require('../../models/Notification');
 
-// Helper to calculate slots availability
+const formatTime12Hour = (timeStr) => {
+  if (!timeStr) return '';
+  const [hoursStr, minutesStr] = timeStr.split(':');
+  const hours = parseInt(hoursStr, 10);
+  const minutes = parseInt(minutesStr, 10);
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  const displayMinutes = String(minutes).padStart(2, '0');
+  return `${displayHours}:${displayMinutes} ${ampm}`;
+};
+
+// Helper to calculate slots availability using TherapistAvailability
 const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
-  const slots = [
-    { startStr: '09:00', endStr: '09:45' },
-    { startStr: '09:45', endStr: '10:30' },
-    { startStr: '10:30', endStr: '11:15' },
-    { startStr: '11:15', endStr: '12:00' },
-    { startStr: '12:00', endStr: '12:45' },
-    { startStr: '12:45', endStr: '13:30' },
-    { startStr: '13:30', endStr: '14:15' },
-    { startStr: '14:15', endStr: '15:00' },
-    { startStr: '15:00', endStr: '15:45' },
-    { startStr: '15:45', endStr: '16:30' },
-    { startStr: '16:30', endStr: '17:15' }
-  ];
+  const cleanDateStr = dateStr.split('T')[0];
+  const startOfDay = new Date(`${cleanDateStr}T00:00:00.000Z`);
+  const endOfDay = new Date(`${cleanDateStr}T23:59:59.999Z`);
 
-  const startOfDay = new Date(dateStr);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(dateStr);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  const appointments = await Appointment.find({
+  // Get availability slots
+  const availabilities = await TherapistAvailability.find({
     therapist: therapistId,
-    status: { $in: ['Scheduled', 'Completed'] },
     date: { $gte: startOfDay, $lte: endOfDay }
   });
 
-  return slots.map(slot => {
-    const [startH, startM] = slot.startStr.split(':').map(Number);
-    const [endH, endM] = slot.endStr.split(':').map(Number);
+  // Get booked/requested appointments
+  const appointments = await Appointment.find({
+    therapist: therapistId,
+    status: { $in: ['REQUESTED', 'CONFIRMED', 'Scheduled', 'RESCHEDULED', 'Checked In', 'In Session', 'Completed', 'Missed'] },
+    date: { $gte: startOfDay, $lte: endOfDay }
+  });
 
-    const slotStart = new Date(dateStr);
-    slotStart.setHours(startH, startM, 0, 0);
+  return availabilities.map(avail => {
+    const [startH, startM] = avail.startTime.split(':').map(Number);
+    const [endH, endM] = avail.endTime.split(':').map(Number);
 
-    const slotEnd = new Date(dateStr);
-    slotEnd.setHours(endH, endM, 0, 0);
+    const slotStart = new Date(`${cleanDateStr}T00:00:00.000Z`);
+    slotStart.setUTCHours(startH, startM, 0, 0);
+
+    const slotEnd = new Date(`${cleanDateStr}T00:00:00.000Z`);
+    slotEnd.setUTCHours(endH, endM, 0, 0);
+
+    const isPast = !includePast && slotStart < new Date();
 
     const isBooked = appointments.some(appt => {
       const apptStart = new Date(appt.date);
-      const apptEnd = new Date(apptStart.getTime() + appt.duration * 60000);
+      const apptEnd = new Date(apptStart.getTime() + (appt.duration || 30) * 60000);
       return slotStart < apptEnd && apptStart < slotEnd;
     });
 
     return {
-      time: `${slot.startStr} - ${slot.endStr}`,
+      time: `${avail.startTime} - ${avail.endTime}`,
       start: slotStart,
       end: slotEnd,
-      available: !isBooked
+      available: !isBooked && !isPast
     };
   });
 };
@@ -65,9 +71,11 @@ exports.getAppointmentRequests = async (req, res, next) => {
 
     if (req.user.userType === 'patient') {
       filter.patient = req.user.id;
+      filter.status = { $in: ['REQUESTED', 'REJECTED', 'RESCHEDULED'] };
     } else {
       // Staff-level scoping
       filter.clinic = req.user.clinic;
+      filter.status = { $in: ['REQUESTED', 'REJECTED', 'RESCHEDULED'] };
       if (['BRANCH_ADMIN', 'RECEPTIONIST'].includes(req.user.role)) {
         filter.branch = req.user.branch;
       } else if (req.user.role === 'THERAPIST') {
@@ -75,20 +83,24 @@ exports.getAppointmentRequests = async (req, res, next) => {
       }
     }
 
-    const requests = await AppointmentRequest.find(filter)
+    const requests = await Appointment.find(filter)
       .populate('patient', 'name email phone injuryNotes')
       .populate('therapist', 'name email appointmentFee')
       .populate('branch', 'name')
-      .populate({
-        path: 'appointment',
-        populate: {
-          path: 'therapist',
-          select: 'name role appointmentFee'
-        }
-      })
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ success: true, count: requests.length, data: requests });
+    const formattedRequests = requests.map(reqObj => {
+      const plain = reqObj.toObject();
+      return {
+        ...plain,
+        status: ['REQUESTED', 'RESCHEDULED'].includes(plain.status) ? 'Pending' : plain.status,
+        requestedDate: plain.date,
+        // Mock appointment self reference
+        appointment: (plain.status === 'CONFIRMED' || plain.status === 'Scheduled') ? plain : null
+      };
+    });
+
+    res.status(200).json({ success: true, count: formattedRequests.length, data: formattedRequests });
   } catch (err) {
     next(err);
   }
@@ -98,7 +110,7 @@ exports.getAppointmentRequests = async (req, res, next) => {
 // @route   POST /api/v1/appointments/requests
 // @access  Private (Patient only)
 exports.createAppointmentRequest = async (req, res, next) => {
-  const { therapistId, requestedDate } = req.body;
+  const { therapistId, requestedDate, notes } = req.body;
 
   try {
     if (req.user.userType !== 'patient') {
@@ -116,15 +128,82 @@ exports.createAppointmentRequest = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Therapist not found in your clinic' });
     }
 
-    const request = await AppointmentRequest.create({
-      clinic: patient.clinic,
-      branch: patient.primaryBranch,
-      patient: req.user.id,
+    const apptDate = new Date(requestedDate);
+    const startHour = String(apptDate.getUTCHours()).padStart(2, '0');
+    const startMin = String(apptDate.getUTCMinutes()).padStart(2, '0');
+    const startTime = `${startHour}:${startMin}`;
+
+    const endApptDate = new Date(apptDate.getTime() + 30 * 60000);
+    const endHour = String(endApptDate.getUTCHours()).padStart(2, '0');
+    const endMin = String(endApptDate.getUTCMinutes()).padStart(2, '0');
+    const endTime = `${endHour}:${endMin}`;
+
+    const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
+    const dateOnlyStr = dateOnly.toISOString().split('T')[0];
+
+    // Check therapist availability for this slot
+    const availability = await TherapistAvailability.findOne({
       therapist: therapistId,
-      requestedDate: new Date(requestedDate)
+      date: dateOnly,
+      startTime,
+      endTime
+    });
+    if (!availability) {
+      return res.status(400).json({ success: false, error: 'Therapist is not available at the selected slot' });
+    }
+
+    const slotKey = `${therapistId}_${dateOnlyStr}_${startTime}`;
+
+    // Create the appointment with REQUESTED status and atomic slot lock
+    let appointment;
+    try {
+      appointment = await Appointment.create({
+        clinic: patient.clinic,
+        branch: patient.primaryBranch || therapist.branch,
+        patient: req.user.id,
+        therapist: therapistId,
+        date: apptDate,
+        startTime,
+        endTime,
+        duration: 30,
+        status: 'REQUESTED',
+        appointmentFee: therapist.appointmentFee || 0,
+        paymentStatus: 'Unpaid',
+        notes,
+        slotKey
+      });
+    } catch (dbErr) {
+      if (dbErr.code === 11000 || dbErr.message.includes('E11000')) {
+        return res.status(400).json({ success: false, error: 'This time slot is no longer available.' });
+      }
+      throw dbErr;
+    }
+
+    // Notify receptionist & branch admin
+    const staff = await User.find({
+      clinic: patient.clinic,
+      role: { $in: ['RECEPTIONIST', 'BRANCH_ADMIN'] },
+      branch: patient.primaryBranch || therapist.branch
     });
 
-    res.status(201).json({ success: true, data: request });
+    const formattedDate = apptDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const formattedTime = formatTime12Hour(startTime);
+    const notifMsg = `New Appointment Request: ${patient.name} requested an appointment with Dr. ${therapist.name} on ${formattedDate} at ${formattedTime}.`;
+
+    const notificationsToCreate = staff.map(member => ({
+      clinic: patient.clinic,
+      recipient: member._id,
+      recipientType: 'User',
+      message: notifMsg,
+      type: 'Appointment',
+      status: 'Unread'
+    }));
+
+    if (notificationsToCreate.length > 0) {
+      await Notification.insertMany(notificationsToCreate);
+    }
+
+    res.status(201).json({ success: true, data: appointment });
   } catch (err) {
     next(err);
   }
@@ -137,93 +216,154 @@ exports.respondToSuggestedDate = async (req, res, next) => {
   const { selectedDate } = req.body;
 
   try {
-    const request = await AppointmentRequest.findById(req.params.id);
-    if (!request) {
-      return res.status(404).json({ success: false, error: 'Request not found' });
+    const appointment = await Appointment.findById(req.params.id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment request not found' });
     }
 
-    if (request.patient.toString() !== req.user.id) {
+    if (appointment.patient.toString() !== req.user.id) {
       return res.status(403).json({ success: false, error: 'Unauthorized to update this request' });
     }
 
-    request.requestedDate = new Date(selectedDate);
-    request.status = 'Pending';
-    request.rejectionReason = undefined;
-    request.suggestedDates = [];
+    const apptDate = new Date(selectedDate);
+    const startHour = String(apptDate.getUTCHours()).padStart(2, '0');
+    const startMin = String(apptDate.getUTCMinutes()).padStart(2, '0');
+    const startTime = `${startHour}:${startMin}`;
 
-    await request.save();
-    res.status(200).json({ success: true, data: request });
+    const endApptDate = new Date(apptDate.getTime() + 30 * 60000);
+    const endHour = String(endApptDate.getUTCHours()).padStart(2, '0');
+    const endMin = String(endApptDate.getUTCMinutes()).padStart(2, '0');
+    const endTime = `${endHour}:${endMin}`;
+
+    const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
+    const dateOnlyStr = dateOnly.toISOString().split('T')[0];
+
+    const slotKey = `${appointment.therapist}_${dateOnlyStr}_${startTime}`;
+
+    // Update appointment date and set state back to REQUESTED
+    appointment.date = apptDate;
+    appointment.startTime = startTime;
+    appointment.endTime = endTime;
+    appointment.status = 'REQUESTED';
+    appointment.slotKey = slotKey;
+
+    try {
+      await appointment.save();
+    } catch (dbErr) {
+      if (dbErr.code === 11000 || dbErr.message.includes('E11000')) {
+        return res.status(400).json({ success: false, error: 'This time slot is no longer available.' });
+      }
+      throw dbErr;
+    }
+
+    res.status(200).json({ success: true, data: appointment });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Schedule/Approve appointment request
+// @desc    Schedule/Approve appointment request (For compatibility with old dashboard endpoint)
 // @route   POST /api/v1/appointments/requests/:id/schedule
 // @access  Private (Staff only)
 exports.scheduleAppointmentRequest = async (req, res, next) => {
   const { slotStart } = req.body;
 
   try {
-    const request = await AppointmentRequest.findById(req.params.id);
-    if (!request) {
-      return res.status(404).json({ success: false, error: 'Request not found' });
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('therapist', 'name')
+      .populate('patient', 'name');
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
     }
 
-    if (request.clinic.toString() !== req.user.clinic.toString()) {
+    if (appointment.clinic.toString() !== req.user.clinic.toString()) {
       return res.status(403).json({ success: false, error: 'Access denied: Tenant clinic mismatch' });
     }
 
-    // Fetch therapist to get standard appointment fee
-    const therapistObj = await User.findById(request.therapist);
-    const fee = therapistObj ? (therapistObj.appointmentFee || 0) : 0;
+    if (slotStart) {
+      const apptDate = new Date(slotStart);
+      const startHour = String(apptDate.getUTCHours()).padStart(2, '0');
+      const startMin = String(apptDate.getUTCMinutes()).padStart(2, '0');
+      const startTime = `${startHour}:${startMin}`;
 
-    // Create the actual scheduled appointment
-    const appointment = await Appointment.create({
-      clinic: request.clinic,
-      branch: request.branch,
-      patient: request.patient,
-      therapist: request.therapist,
-      date: new Date(slotStart),
-      duration: 45,
-      status: 'Scheduled',
-      appointmentFee: fee,
-      paymentStatus: 'Unpaid'
+      const endApptDate = new Date(apptDate.getTime() + 30 * 60000);
+      const endHour = String(endApptDate.getUTCHours()).padStart(2, '0');
+      const endMin = String(endApptDate.getUTCMinutes()).padStart(2, '0');
+      const endTime = `${endHour}:${endMin}`;
+
+      const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
+      const dateOnlyStr = dateOnly.toISOString().split('T')[0];
+
+      appointment.date = apptDate;
+      appointment.startTime = startTime;
+      appointment.endTime = endTime;
+      appointment.slotKey = `${appointment.therapist._id}_${dateOnlyStr}_${startTime}`;
+    }
+
+    appointment.status = 'Scheduled';
+    appointment.approvedAt = new Date();
+    appointment.approvedBy = req.user.id;
+    await appointment.save();
+
+    // Create Notification for the Patient
+    const formattedDate = appointment.date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const formattedTime = formatTime12Hour(appointment.startTime);
+    
+    const isRescheduled = !!req.body.slotStart;
+    const notifMsg = isRescheduled
+      ? `Appointment Rescheduled: Your request has been rescheduled with Dr. ${appointment.therapist.name} for ${formattedDate} at ${formattedTime}.`
+      : `Appointment Confirmed: Your appointment with Dr. ${appointment.therapist.name} is confirmed for ${formattedDate} at ${formattedTime}.`;
+
+    await Notification.create({
+      clinic: appointment.clinic,
+      recipient: appointment.patient ? (appointment.patient._id || appointment.patient) : null,
+      recipientType: 'Patient',
+      message: notifMsg,
+      type: 'Appointment',
+      status: 'Unread'
     });
 
-    // Update request
-    request.status = 'Scheduled';
-    request.appointment = appointment._id;
-    await request.save();
-
-    res.status(200).json({ success: true, data: request });
+    res.status(200).json({ success: true, data: appointment });
   } catch (err) {
     next(err);
   }
 };
 
-// @desc    Reject appointment request with reason and suggestions
+// @desc    Reject appointment request (For compatibility with old dashboard endpoint)
 // @route   POST /api/v1/appointments/requests/:id/reject
 // @access  Private (Staff only)
 exports.rejectAppointmentRequest = async (req, res, next) => {
-  const { reason, suggestedDates } = req.body;
+  const { reason } = req.body;
 
   try {
-    const request = await AppointmentRequest.findById(req.params.id);
-    if (!request) {
-      return res.status(404).json({ success: false, error: 'Request not found' });
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('therapist', 'name')
+      .populate('patient', 'name');
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
     }
 
-    if (request.clinic.toString() !== req.user.clinic.toString()) {
+    if (appointment.clinic.toString() !== req.user.clinic.toString()) {
       return res.status(403).json({ success: false, error: 'Access denied: Tenant clinic mismatch' });
     }
 
-    request.status = 'Rejected';
-    request.rejectionReason = reason;
-    request.suggestedDates = (suggestedDates || []).map(d => new Date(d));
-    await request.save();
+    appointment.status = 'REJECTED';
+    appointment.slotKey = undefined; // release slot
+    appointment.rejectionReason = reason;
+    appointment.suggestedDates = req.body.suggestedDates || [];
+    await appointment.save();
 
-    res.status(200).json({ success: true, data: request });
+    // Create Notification for the Patient
+    await Notification.create({
+      clinic: appointment.clinic,
+      recipient: appointment.patient ? (appointment.patient._id || appointment.patient) : null,
+      recipientType: 'Patient',
+      message: `Appointment Request Declined: Your requested appointment could not be confirmed.${reason ? ` Reason: ${reason}` : ''}`,
+      type: 'Appointment',
+      status: 'Unread'
+    });
+
+    res.status(200).json({ success: true, data: appointment });
   } catch (err) {
     next(err);
   }
@@ -248,7 +388,7 @@ exports.getTherapistSlots = async (req, res, next) => {
   }
 };
 
-// @desc    Get therapist available dates (next 14 days, excluding Sundays, having >= 1 free slot)
+// @desc    Get therapist available dates (next 7 days, having >= 1 free slot)
 // @route   GET /api/v1/appointments/therapists/:therapistId/available-dates
 // @access  Private
 exports.getTherapistAvailableDates = async (req, res, next) => {
@@ -257,21 +397,19 @@ exports.getTherapistAvailableDates = async (req, res, next) => {
   try {
     const availableDates = [];
     const today = new Date();
+    const todayUTC = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
 
-    // Check next 14 days starting today
-    for (let i = 0; i <= 14; i++) {
-      const checkDate = new Date(today);
-      checkDate.setDate(today.getDate() + i);
-
-      // Skip Sunday (0 = Sunday)
-      if (checkDate.getDay() === 0) continue;
+    // Check next 7 days starting today
+    for (let i = 0; i < 7; i++) {
+      const checkDate = new Date(todayUTC);
+      checkDate.setUTCDate(todayUTC.getUTCDate() + i);
 
       const dateStr = checkDate.toISOString().split('T')[0];
       const slots = await getSlotsForDate(therapistId, dateStr, true);
       const hasFreeSlot = slots.some(s => s.available);
 
       if (hasFreeSlot) {
-        availableDates.push(checkDate);
+        availableDates.push(dateStr);
       }
     }
 

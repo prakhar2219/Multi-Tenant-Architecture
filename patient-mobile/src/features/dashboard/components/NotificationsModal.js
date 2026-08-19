@@ -168,7 +168,15 @@ export default function NotificationsModal({
                       iconName = 'calendar-clock';
                       iconColor = '#005af0';
                       iconBg = '#E8F0FE';
-                      cardTitle = 'Appointment Booked';
+                      cardTitle = 'Appointment Update';
+                      const msgLower = (item.message || '').toLowerCase();
+                      if (msgLower.includes('rescheduled')) {
+                        cardTitle = 'Appointment Rescheduled';
+                      } else if (msgLower.includes('declined') || msgLower.includes('rejected') || msgLower.includes('could not be confirmed')) {
+                        cardTitle = 'Appointment Rejected';
+                      } else if (msgLower.includes('confirmed') || msgLower.includes('approved')) {
+                        cardTitle = 'Appointment Approved';
+                      }
                     } else if (item.type === 'Session') {
                       iconName = 'check-circle-outline';
                       iconColor = '#137333';

@@ -1,7 +1,7 @@
-const Appointment = require('../modules/appointments/appointment.model');
-const Exercise = require('../modules/exercises/exercise.model');
-const Patient = require('../modules/patients/patient.model');
-const Notification = require('../modules/notifications/notification.model');
+const Appointment = require('../models/Appointment');
+const Exercise = require('../models/Exercise');
+const Patient = require('../models/Patient');
+const Notification = require('../models/Notification');
 
 // Helper to check if a date is today
 const isToday = (someDate) => {
@@ -9,6 +9,17 @@ const isToday = (someDate) => {
   return someDate.getDate() === today.getDate() &&
     someDate.getMonth() === today.getMonth() &&
     someDate.getFullYear() === today.getFullYear();
+};
+
+const formatTime12Hour = (timeStr) => {
+  if (!timeStr) return '';
+  const [hoursStr, minutesStr] = timeStr.split(':');
+  const hours = parseInt(hoursStr, 10);
+  const minutes = parseInt(minutesStr, 10);
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  const displayMinutes = String(minutes).padStart(2, '0');
+  return `${displayHours}:${displayMinutes} ${ampm}`;
 };
 
 // 1. Appointment Reminder (scheduled 1 day from now)
@@ -25,12 +36,12 @@ exports.checkAppointmentReminders = async () => {
   tomorrowEnd.setHours(23, 59, 59, 999);
 
   try {
-    const upcomingAppointments = await Appointment.find({
+    const tomorrowsAppts = await Appointment.find({
       date: { $gte: tomorrowStart, $lte: tomorrowEnd },
       status: 'Scheduled'
     }).populate('patient');
 
-    for (const appt of upcomingAppointments) {
+    for (const appt of tomorrowsAppts) {
       if (!appt.patient) continue;
 
       // Check if reminder already created
@@ -42,7 +53,7 @@ exports.checkAppointmentReminders = async () => {
       });
 
       if (!existing) {
-        const msg = `Friendly reminder: You have an appointment scheduled with your therapist tomorrow, ${appt.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
+        const msg = `Friendly reminder: You have an appointment scheduled with your therapist tomorrow at ${formatTime12Hour(appt.startTime)}.`;
         
         const notif = await Notification.create({
           clinic: appt.clinic,

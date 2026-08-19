@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
-const Clinic = require('../modules/clinics/clinic.model');
-const User = require('../modules/users/user.model');
-const Patient = require('../modules/patients/patient.model');
+const Clinic = require('../models/Clinic');
+const User = require('../models/User');
+const Patient = require('../models/Patient');
 
 const checkDB = async () => {
   try {
@@ -20,7 +20,7 @@ const checkDB = async () => {
     patients.forEach(p => console.log(`- Email: ${p.email} | Name: ${p.name} | Clinic ID: ${p.clinic}`));
 
     console.log('\n--- Registered Appointments ---');
-    const Appointment = require('../modules/appointments/appointment.model');
+    const Appointment = require('../models/Appointment');
     const appts = await Appointment.find().populate('patient').populate('therapist');
     appts.forEach(a => console.log(`- Patient: ${a.patient ? a.patient.name : 'N/A'} | Therapist: ${a.therapist ? a.therapist.name : 'N/A'} | Fee: $${a.appointmentFee || 0} | Payment: ${a.paymentStatus} | Status: ${a.status}`));
 

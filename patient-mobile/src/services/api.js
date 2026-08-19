@@ -1,4 +1,4 @@
-export const API_URL = 'https://carestackbackend.vercel.app/api/v1';
+export const API_URL = 'http://10.45.84.128:5000/api/v1';
 
 let authToken = null;
 

@@ -1,10 +1,10 @@
-const Clinic = require('./clinic.model');
-const ClinicBranch = require('./branch.model');
-const User = require('../users/user.model');
-const Patient = require('../patients/patient.model');
-const Appointment = require('../appointments/appointment.model');
-const Payment = require('../payments/payment.model');
-const AuditLog = require('../superadmin/auditLog.model');
+const Clinic = require('../../models/Clinic');
+const ClinicBranch = require('../../models/Branch');
+const User = require('../../models/User');
+const Patient = require('../../models/Patient');
+const Appointment = require('../../models/Appointment');
+const Payment = require('../../models/Payment');
+const AuditLog = require('../../models/AuditLog');
 const auditHelper = require('../superadmin/audit.helper');
 const scopeService = require('../../services/scope.service');
 

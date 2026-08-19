@@ -215,7 +215,7 @@ export default function Prescriptions({
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: '800', color: '#0F172A' }}>{latestPrescription.title}</Text>
                 <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>
-                  {latestPrescription.therapist?.name || 'Dr. Rahul Sharma'}
+                  {latestPrescription.therapist?.name || 'Therapist'}
                 </Text>
                 <View style={{ 
                   backgroundColor: '#F1F5F9', 
@@ -350,6 +350,96 @@ export default function Prescriptions({
               </View>
             ) : null}
 
+            {/* Recommendations Box */}
+            {((latestPrescription.recommendations && latestPrescription.recommendations.length > 0) || latestPrescription.homeCare || latestPrescription.lifestyle || latestPrescription.restrictions) ? (
+              <View style={{ 
+                backgroundColor: '#F8FAFC', 
+                borderColor: '#E2E8F0', 
+                borderWidth: 1, 
+                borderRadius: 14, 
+                padding: 14,
+                marginBottom: 16,
+                gap: 12
+              }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: '#334155', marginBottom: 4 }}>
+                  Rehabilitation Recommendations
+                </Text>
+
+                {latestPrescription.recommendations && latestPrescription.recommendations.length > 0 ? (
+                  latestPrescription.recommendations.map((rec, idx) => {
+                    let iconName = 'check-circle-outline';
+                    let iconColor = '#0d9488';
+                    if (rec.type === 'Restrictions') {
+                      iconName = 'alert-octagon';
+                      iconColor = '#ea580c';
+                    } else if (rec.type === 'Lifestyle') {
+                      iconName = 'office-chair';
+                      iconColor = '#0284c7';
+                    } else if (rec.type === 'Diet') {
+                      iconName = 'food-apple';
+                      iconColor = '#10b981';
+                    } else if (rec.type === 'Activity') {
+                      iconName = 'run';
+                      iconColor = '#6366f1';
+                    } else if (rec.type === 'Home-care') {
+                      iconName = 'home-analytics';
+                      iconColor = '#14b8a6';
+                    }
+                    
+                    return (
+                      <View key={idx} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                        <MaterialCommunityIcons name={iconName} size={18} color={iconColor} style={{ marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: iconColor }}>{rec.type}</Text>
+                          <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 15 }}>
+                            {rec.details}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                ) : (
+                  <>
+                    {latestPrescription.homeCare ? (
+                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                        <MaterialCommunityIcons name="home-analytics" size={18} color="#0d9488" style={{ marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#0d9488' }}>Home Care & Exercises</Text>
+                          <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 15 }}>
+                            {latestPrescription.homeCare}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {latestPrescription.lifestyle ? (
+                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                        <MaterialCommunityIcons name="office-chair" size={18} color="#0284c7" style={{ marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#0284c7' }}>Lifestyle & Ergonomics</Text>
+                          <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 15 }}>
+                            {latestPrescription.lifestyle}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {latestPrescription.restrictions ? (
+                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                        <MaterialCommunityIcons name="alert-octagon" size={18} color="#ea580c" style={{ marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: '#ea580c' }}>Physical Restrictions</Text>
+                          <Text style={{ fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 15 }}>
+                            {latestPrescription.restrictions}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </>
+                )}
+              </View>
+            ) : null}
+
             {/* View Document Action */}
             {latestPrescription.documentUrl ? (
               <TouchableOpacity 
@@ -424,13 +514,25 @@ export default function Prescriptions({
                       `${idx + 1}. ${m.name} (${m.dosage || '1 unit'}) - ${m.frequency}`
                     ).join('\n');
                     
+                    let recsDesc = '';
+                    if (p.recommendations && p.recommendations.length > 0) {
+                      recsDesc = p.recommendations.map(r => `${r.type}: ${r.details}`).join('\n\n');
+                    } else {
+                      recsDesc = [
+                        p.homeCare ? `Home Care:\n${p.homeCare}` : '',
+                        p.lifestyle ? `Lifestyle:\n${p.lifestyle}` : '',
+                        p.restrictions ? `Restrictions:\n${p.restrictions}` : ''
+                      ].filter(Boolean).join('\n\n');
+                    }
+
                     Alert.alert(
                       p.title,
-                      `Therapist: ${p.therapist?.name || 'Dr. Rahul Sharma'}\n` +
+                      `Therapist: ${p.therapist?.name || 'Therapist'}\n` +
                       `Date: ${new Date(p.date).toLocaleDateString()}\n` +
                       `Duration: ${p.duration || 'N/A'}\n\n` +
                       `Medications / Treatments:\n${medsDesc}\n\n` +
-                      (p.notes ? `Notes:\n${p.notes}` : ''),
+                      (p.notes ? `Notes:\n${p.notes}\n\n` : '') +
+                      (recsDesc ? `Recommendations:\n${recsDesc}` : ''),
                       [
                         p.documentUrl ? { 
                           text: 'View Document', 
@@ -462,7 +564,7 @@ export default function Prescriptions({
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>{p.title}</Text>
                     <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                      {p.therapist?.name || 'Dr. Rahul Sharma'} • {p.therapist?.role || 'Physiotherapist'}
+                      {p.therapist?.name || 'Therapist'} • {p.therapist?.role || 'Physiotherapist'}
                     </Text>
                     <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 4 }}>
                       {p.medications ? p.medications.length : 0} medications • Duration: {p.duration || 'N/A'}

@@ -1,5 +1,15 @@
 const express = require('express');
-const { getAppointments, getMyAppointments, createAppointment, updateAppointment, cancelAppointment } = require('./appointment.controller');
+const {
+  getAppointments,
+  getMyAppointments,
+  createAppointment,
+  updateAppointment,
+  cancelAppointment,
+  approveAppointment,
+  rejectAppointment,
+  rescheduleAppointment,
+  checkInAppointment
+} = require('./appointment.controller');
 const {
   getAppointmentRequests,
   createAppointmentRequest,
@@ -47,5 +57,17 @@ router.route('/')
 router.route('/:id')
   .put(authorize('appointment.update'), enforceTenant, updateAppointment)
   .delete(authorize('appointment.update'), enforceTenant, cancelAppointment);
+
+router.route('/:id/check-in')
+  .post(authorize('appointment.update'), enforceTenant, checkInAppointment);
+
+router.route('/:id/approve')
+  .patch(enforceTenant, approveAppointment);
+
+router.route('/:id/reject')
+  .patch(enforceTenant, rejectAppointment);
+
+router.route('/:id/reschedule')
+  .patch(enforceTenant, rescheduleAppointment);
 
 module.exports = router;

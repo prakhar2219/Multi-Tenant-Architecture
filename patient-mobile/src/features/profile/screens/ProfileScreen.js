@@ -944,7 +944,7 @@ export default function ProfileScreen({
                             Invoice #INV-{item._id.toString().slice(-4).toUpperCase()}
                           </Text>
                           <Text style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 3 }}>
-                            Dr. {item.therapist?.name || 'Rahul Sharma'} • Physiotherapy
+                            {item.therapist?.name ? (item.therapist.name.startsWith('Dr.') ? item.therapist.name : 'Dr. ' + item.therapist.name) : 'Therapist'} • Physiotherapy
                           </Text>
                           <Text style={{ fontSize: 10, color: Colors.borderLight, marginTop: 4 }}>
                             {new Date(item.date).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -952,7 +952,7 @@ export default function ProfileScreen({
                         </View>
                         <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
                           <Text style={{ fontSize: 14, fontWeight: '700', color: '#083b66' }}>
-                            ₹{item.appointmentFee || 500}.00
+                            ₹{item.appointmentFee !== undefined && item.appointmentFee !== null ? item.appointmentFee : (item.therapist?.appointmentFee || 0)}.00
                           </Text>
                           <View style={{
                             marginTop: 6,
@@ -1148,7 +1148,7 @@ export default function ProfileScreen({
                     }}
                     onPress={() => {
                       setEditName(user.name);
-                      setEditPhone(user.phoneNumber || '');
+                      setEditPhone(user.phone || user.phoneNumber || '');
                       setEditDob(user.dob || '');
                       setEditLocation(user.location || '');
                       setEditBloodGroup(user.bloodGroup || '');
@@ -1163,7 +1163,7 @@ export default function ProfileScreen({
                       setEditPinCode(user.pinCode || '');
                       setEditCountry(user.country || '');
                       setEditAllergies(user.allergies || '');
-                      setEditMedicalConditions(user.relevantClinicalInfo || '');
+                      setEditMedicalConditions(user.medicalConditions || user.relevantClinicalInfo || '');
                       setEditHeight(user.height || '');
                       setEditWeight(user.weight || '');
                       
@@ -1192,7 +1192,7 @@ export default function ProfileScreen({
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <MaterialCommunityIcons name="phone-outline" size={14} color={Colors.primary} style={{ marginRight: 8 }} />
-                    <Text style={{ fontSize: 13, color: '#475569' }}>{user.phoneNumber || '+91 98765 43210'}</Text>
+                    <Text style={{ fontSize: 13, color: '#475569' }}>{user.phone || user.phoneNumber || '+91 98765 43210'}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <MaterialCommunityIcons name="calendar-outline" size={14} color={Colors.primary} style={{ marginRight: 8 }} />
@@ -1248,7 +1248,7 @@ export default function ProfileScreen({
               style={{ flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 8 }}
               onPress={() => {
                 setEditName(user.name);
-                setEditPhone(user.phoneNumber || '');
+                setEditPhone(user.phone || user.phoneNumber || '');
                 setEditDob(user.dob || '');
                 setEditLocation(user.location || '');
                 setEditBloodGroup(user.bloodGroup || '');
@@ -1263,7 +1263,7 @@ export default function ProfileScreen({
                 setEditPinCode(user.pinCode || '');
                 setEditCountry(user.country || '');
                 setEditAllergies(user.allergies || '');
-                setEditMedicalConditions(user.relevantClinicalInfo || '');
+                setEditMedicalConditions(user.medicalConditions || user.relevantClinicalInfo || '');
                 
                 parseDobToTemp(user.dob);
                 setShowEditProfile(true);

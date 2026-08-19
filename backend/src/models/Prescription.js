@@ -30,6 +30,13 @@ const prescriptionSchema = new mongoose.Schema({
   duration: { type: String, default: '' }, // e.g. 7 days
   status: { type: String, enum: ['Active', 'Completed'], default: 'Active' },
   medications: [medicationSchema],
+  homeCare: { type: String, default: '' },
+  lifestyle: { type: String, default: '' },
+  restrictions: { type: String, default: '' },
+  recommendations: [{
+    type: { type: String },
+    details: String
+  }],
   notes: { type: String, default: '' },
   documentUrl: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now }

@@ -1,5 +1,5 @@
 const express = require('express');
-const { getPatients, getPatient, createPatient, updatePatient, getRecoveryProgress, addRecoveryProgress } = require('./patient.controller');
+const { getPatients, getPatient, createPatient, updatePatient, getRecoveryProgress, addRecoveryProgress, getActiveTreatmentPlan, createTreatmentPlan, updateTreatmentPlan, endTreatmentPlan } = require('./patient.controller');
 const { protect } = require('../../middleware/auth.middleware');
 const { authorize } = require('../../middleware/authorization.middleware');
 const { enforceTenant } = require('../../middleware/tenant.middleware');
@@ -60,5 +60,17 @@ router.route('/:id')
 router.route('/:id/progress')
   .get(authorize('patient.read'), getRecoveryProgress)
   .post(authorize('progress.write'), enforceTenant, addRecoveryProgress);
+
+router.route('/:patientId/treatment-plans/active')
+  .get(authorize('patient.read'), getActiveTreatmentPlan);
+
+router.route('/:patientId/treatment-plans')
+  .post(authorize('patient.update'), enforceTenant, createTreatmentPlan);
+
+router.route('/:patientId/treatment-plans/:planId')
+  .put(authorize('patient.update'), enforceTenant, updateTreatmentPlan);
+
+router.route('/:patientId/treatment-plans/:planId/end')
+  .post(authorize('patient.update'), enforceTenant, endTreatmentPlan);
 
 module.exports = router;

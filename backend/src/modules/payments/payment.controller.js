@@ -1,5 +1,5 @@
-const Payment = require('./payment.model');
-const Patient = require('../patients/patient.model');
+const Payment = require('../../models/Payment');
+const Patient = require('../../models/Patient');
 const scopeService = require('../../services/scope.service');
 
 // @desc    Get all payments for clinic tenant
@@ -111,7 +111,7 @@ exports.updatePaymentStatus = async (req, res, next) => {
 // @route   POST /api/v1/payments/cash
 // @access  Private (Staff only)
 exports.payCash = async (req, res, next) => {
-  const Appointment = require('../appointments/appointment.model');
+  const Appointment = require('../../models/Appointment');
   const { appointmentId } = req.body;
 
   try {
@@ -143,6 +143,18 @@ exports.payCash = async (req, res, next) => {
     appointment.paymentStatus = 'Paid';
     await appointment.save();
 
+    // Create Notification for the Patient
+    const Notification = require('../../models/Notification');
+    const therapistName = appointment.therapist ? (appointment.therapist.name.startsWith('Dr.') ? appointment.therapist.name : 'Dr. ' + appointment.therapist.name) : 'Therapist';
+    await Notification.create({
+      clinic: req.user.clinic,
+      recipient: appointment.patient,
+      recipientType: 'Patient',
+      message: `Your payment of ₹${appointment.appointmentFee || 0} for the appointment with ${therapistName} was successful. Invoice ${invoiceNumber} has been generated.`,
+      type: 'Payment',
+      status: 'Unread'
+    });
+
     res.status(200).json({ success: true, data: payment, appointment });
   } catch (err) {
     next(err);
@@ -153,7 +165,7 @@ exports.payCash = async (req, res, next) => {
 // @route   POST /api/v1/payments/stripe/checkout
 // @access  Private
 exports.createStripeCheckoutSession = async (req, res, next) => {
-  const Appointment = require('../appointments/appointment.model');
+  const Appointment = require('../../models/Appointment');
   const { appointmentId, successUrl, cancelUrl } = req.body;
 
   try {
@@ -167,7 +179,7 @@ exports.createStripeCheckoutSession = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Appointment fee must be greater than zero for online payment' });
     }
 
-    const config = require('../../config/config');
+    const config = require('../../config/env');
     const hasKeys = !!config.stripeSecretKey;
 
     let session;
@@ -213,7 +225,7 @@ exports.createStripeCheckoutSession = async (req, res, next) => {
 // @route   POST /api/v1/payments/stripe/verify
 // @access  Private
 exports.verifyStripePayment = async (req, res, next) => {
-  const Appointment = require('../appointments/appointment.model');
+  const Appointment = require('../../models/Appointment');
   const { appointmentId, sessionId } = req.body;
 
   try {
@@ -222,7 +234,7 @@ exports.verifyStripePayment = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
     }
 
-    const config = require('../../config/config');
+    const config = require('../../config/env');
     const hasKeys = !!config.stripeSecretKey;
 
     let isPaid = false;
@@ -260,6 +272,18 @@ exports.verifyStripePayment = async (req, res, next) => {
     // Mark appointment as Paid
     appointment.paymentStatus = 'Paid';
     await appointment.save();
+
+    // Create Notification for the Patient
+    const Notification = require('../../models/Notification');
+    const therapistName = appointment.therapist ? (appointment.therapist.name.startsWith('Dr.') ? appointment.therapist.name : 'Dr. ' + appointment.therapist.name) : 'Therapist';
+    await Notification.create({
+      clinic: req.user.clinic,
+      recipient: appointment.patient,
+      recipientType: 'Patient',
+      message: `Your payment of ₹${appointment.appointmentFee || 0} for the appointment with ${therapistName} was successful. Invoice ${invoiceNumber} has been generated.`,
+      type: 'Payment',
+      status: 'Unread'
+    });
 
     res.status(200).json({ success: true, data: payment, appointment });
   } catch (err) {

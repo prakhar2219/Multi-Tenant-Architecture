@@ -1,7 +1,7 @@
-const Visit = require('./visit.model');
-const Appointment = require('../appointments/appointment.model');
-const Patient = require('../patients/patient.model');
-const Exercise = require('../exercises/exercise.model');
+const Visit = require('../../models/Visit');
+const Appointment = require('../../models/Appointment');
+const Patient = require('../../models/Patient');
+const Exercise = require('../../models/Exercise');
 
 // @desc    Get all visits (scoped by tenant and optionally by patient)
 // @route   GET /api/v1/visits

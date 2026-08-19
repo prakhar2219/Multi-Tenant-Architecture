@@ -1,12 +1,12 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
-const User = require('../users/user.model');
-const Patient = require('../patients/patient.model');
-const Clinic = require('../clinics/clinic.model');
-const ClinicBranch = require('../clinics/branch.model');
-const Otp = require('./otp.model');
-const config = require('../../config/config');
+const User = require('../../models/User');
+const Patient = require('../../models/Patient');
+const Clinic = require('../../models/Clinic');
+const ClinicBranch = require('../../models/Branch');
+const Otp = require('../../models/Otp');
+const config = require('../../config/env');
 const { permissions } = require('../../permissions/permissions');
 
 const sendVerificationEmail = async (email, otp) => {

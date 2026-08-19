@@ -27,6 +27,11 @@ const visitSchema = new mongoose.Schema({
     ref: 'ClinicBranch',
     required: true
   },
+  treatmentPlanId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'TreatmentPlan',
+    default: null
+  },
   date: { type: Date, required: true },
   startTime: { type: String, required: true },
   endTime: { type: String, required: true },
@@ -35,6 +40,8 @@ const visitSchema = new mongoose.Schema({
   bodyArea: { type: String, default: 'General' },
   clinicalAssessment: { type: String, default: '' },
   treatmentProvided: { type: String, default: '' },
+  description: { type: String, default: '' },
+  duration: { type: Number, default: 30 }, // in minutes
   exercisesAssignedCount: { type: Number, default: 0 },
   treatmentPlanTitle: { type: String, default: '' },
   followUp: { type: String, default: '' },

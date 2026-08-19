@@ -1,8 +1,21 @@
-const Appointment = require('./appointment.model');
-const Patient = require('../patients/patient.model');
-const User = require('../users/user.model');
-const ClinicBranch = require('../clinics/branch.model');
+const Appointment = require('../../models/Appointment');
+const Patient = require('../../models/Patient');
+const User = require('../../models/User');
+const ClinicBranch = require('../../models/Branch');
 const scopeService = require('../../services/scope.service');
+const TherapistAvailability = require('../../models/TherapistAvailability');
+const Notification = require('../../models/Notification');
+
+const formatTime12Hour = (timeStr) => {
+  if (!timeStr) return '';
+  const [hoursStr, minutesStr] = timeStr.split(':');
+  const hours = parseInt(hoursStr, 10);
+  const minutes = parseInt(minutesStr, 10);
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const displayHours = hours % 12 || 12;
+  const displayMinutes = String(minutes).padStart(2, '0');
+  return `${displayHours}:${displayMinutes} ${ampm}`;
+};
 
 // @desc    Get all appointments for current clinic tenant (filtering options available)
 // @route   GET /api/v1/appointments
@@ -25,15 +38,14 @@ exports.getAppointments = async (req, res, next) => {
       filter.branch = req.query.branch;
     }
     if (req.query.date) {
-      const startOfDay = new Date(req.query.date);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(req.query.date);
-      endOfDay.setHours(23, 59, 59, 999);
+      const dateStr = req.query.date.split('T')[0];
+      const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+      const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
       filter.date = { $gte: startOfDay, $lte: endOfDay };
     }
 
     const appointments = await Appointment.find(filter)
-      .populate('patient', 'name email phone')
+      .populate('patient')
       .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name')
       .sort({ date: 1 });
@@ -108,7 +120,7 @@ exports.createAppointment = async (req, res, next) => {
     });
 
     const populated = await Appointment.findById(appointment._id)
-      .populate('patient', 'name email phone')
+      .populate('patient')
       .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name');
 
@@ -178,7 +190,7 @@ exports.updateAppointment = async (req, res, next) => {
       new: true,
       runValidators: true
     })
-      .populate('patient', 'name email phone')
+      .populate('patient')
       .populate('therapist', 'name role appointmentFee')
       .populate('branch', 'name');
 
@@ -201,9 +213,294 @@ exports.cancelAppointment = async (req, res, next) => {
 
     // Mark as Cancelled instead of deleting to preserve history
     appointment.status = 'Cancelled';
+    appointment.slotKey = undefined; // release slot
     await appointment.save();
 
     res.status(200).json({ success: true, data: appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Approve an appointment request
+// @route   PATCH /api/v1/appointments/:id/approve
+// @access  Private (Staff only)
+exports.approveAppointment = async (req, res, next) => {
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('therapist', 'name')
+      .populate('patient', 'name');
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+
+    if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN', 'RECEPTIONIST'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized to approve appointments' });
+    }
+
+    appointment.status = 'Scheduled';
+    appointment.approvedAt = new Date();
+    appointment.approvedBy = req.user.id;
+    await appointment.save();
+
+    // Create Notification for the Patient
+    const formattedDate = appointment.date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const formattedTime = formatTime12Hour(appointment.startTime);
+    
+    await Notification.create({
+      clinic: appointment.clinic,
+      recipient: appointment.patient ? (appointment.patient._id || appointment.patient) : null,
+      recipientType: 'Patient',
+      message: `Appointment Confirmed: Your appointment with Dr. ${appointment.therapist.name} is confirmed for ${formattedDate} at ${formattedTime}.`,
+      type: 'Appointment',
+      status: 'Unread'
+    });
+
+    res.status(200).json({ success: true, data: appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Reject an appointment request
+// @route   PATCH /api/v1/appointments/:id/reject
+// @access  Private (Staff only)
+exports.rejectAppointment = async (req, res, next) => {
+  const { reason } = req.body;
+
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('therapist', 'name')
+      .populate('patient', 'name');
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+
+    if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN', 'RECEPTIONIST'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized to reject appointments' });
+    }
+
+    appointment.status = 'REJECTED';
+    appointment.slotKey = undefined; // release slot
+    await appointment.save();
+
+    // Create Notification for the Patient
+    await Notification.create({
+      clinic: appointment.clinic,
+      recipient: appointment.patient ? (appointment.patient._id || appointment.patient) : null,
+      recipientType: 'Patient',
+      message: `Appointment Request Declined: Your requested appointment could not be confirmed.${reason ? ` Reason: ${reason}` : ''}`,
+      type: 'Appointment',
+      status: 'Unread'
+    });
+
+    res.status(200).json({ success: true, data: appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Reschedule an appointment
+// @route   PATCH /api/v1/appointments/:id/reschedule
+// @access  Private (Staff only)
+exports.rescheduleAppointment = async (req, res, next) => {
+  const { date, startTime, duration } = req.body; // e.g. YYYY-MM-DD, "10:00"
+
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('therapist', 'name')
+      .populate('patient', 'name');
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+
+    if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'BRANCH_ADMIN', 'RECEPTIONIST'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized to reschedule appointments' });
+    }
+
+    const cleanDateStr = date.split('T')[0];
+    const apptDate = new Date(`${cleanDateStr}T00:00:00.000Z`);
+    const [hours, minutes] = startTime.split(':').map(Number);
+    apptDate.setUTCHours(hours, minutes, 0, 0);
+
+    const endApptDate = new Date(apptDate.getTime() + (duration || 30) * 60000);
+    const endHour = String(endApptDate.getUTCHours()).padStart(2, '0');
+    const endMin = String(endApptDate.getUTCMinutes()).padStart(2, '0');
+    const endTime = `${endHour}:${endMin}`;
+
+    const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
+    const dateOnlyStr = dateOnly.toISOString().split('T')[0];
+
+    // Check therapist availability for this slot
+    const availability = await TherapistAvailability.findOne({
+      therapist: appointment.therapist._id,
+      date: dateOnly,
+      startTime,
+      endTime
+    });
+    if (!availability) {
+      return res.status(400).json({ success: false, error: 'Therapist is not available at the selected slot' });
+    }
+
+    const newSlotKey = `${appointment.therapist._id}_${dateOnlyStr}_${startTime}`;
+
+    // Atomically check and reserve the new slot by updating the record
+    appointment.date = apptDate;
+    appointment.startTime = startTime;
+    appointment.endTime = endTime;
+    appointment.duration = duration || 30;
+    appointment.status = 'Scheduled';
+    appointment.slotKey = newSlotKey;
+
+    try {
+      await appointment.save();
+    } catch (dbErr) {
+      if (dbErr.code === 11000 || dbErr.message.includes('E11000')) {
+        return res.status(400).json({ success: false, error: 'This time slot is no longer available.' });
+      }
+      throw dbErr;
+    }
+
+    // Create Notification for the Patient
+    const formattedDate = apptDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    const formattedTime = formatTime12Hour(startTime);
+
+    await Notification.create({
+      clinic: appointment.clinic,
+      recipient: appointment.patient ? (appointment.patient._id || appointment.patient) : null,
+      recipientType: 'Patient',
+      message: `Appointment Rescheduled: Your appointment has been rescheduled to ${formattedDate} at ${formattedTime}.`,
+      type: 'Appointment',
+      status: 'Unread'
+    });
+
+    res.status(200).json({ success: true, data: appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Check in an appointment
+// @route   POST /api/v1/appointments/:id/check-in
+// @access  Private (Receptionist/Admin)
+exports.checkInAppointment = async (req, res, next) => {
+  try {
+    const appointment = await Appointment.findById(req.params.id)
+      .populate('patient', 'name')
+      .populate('therapist', 'name')
+      .populate('branch', 'name');
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, error: 'Appointment not found' });
+    }
+
+    // Verify appointment belongs to receptionist's branch (if role is not SUPER_ADMIN/CLINIC_ADMIN)
+    if (['RECEPTIONIST', 'BRANCH_ADMIN'].includes(req.user.role)) {
+      const userBranchId = req.user.branch ? (req.user.branch._id || req.user.branch.id || req.user.branch).toString() : '';
+      const apptBranchId = appointment.branch ? appointment.branch._id.toString() : '';
+      if (userBranchId !== apptBranchId) {
+        return res.status(403).json({ success: false, error: 'Unauthorized: Appointment belongs to another branch' });
+      }
+    }
+
+    // Verify date is today
+    const apptDateStr = appointment.date.toISOString().split('T')[0];
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (apptDateStr !== todayStr) {
+      return res.status(400).json({ success: false, error: 'Check-in is only allowed on the scheduled date' });
+    }
+
+    // Verify appointment isn't cancelled/rejected
+    if (['Cancelled', 'REJECTED'].includes(appointment.status)) {
+      return res.status(400).json({ success: false, error: 'Cannot check in a cancelled or rejected appointment' });
+    }
+
+    // Verify payment requirement is satisfied (Paid, or override approved)
+    const isPaid = appointment.paymentStatus === 'Paid';
+    const isOverride = appointment.checkInApprovedWithoutPayment === true;
+    if (!isPaid && !isOverride) {
+      return res.status(400).json({ success: false, error: 'Cannot check in unpaid appointment' });
+    }
+
+    // Verify patient has not already checked in
+    if (appointment.checkInStatus === 'CHECKED_IN') {
+      return res.status(400).json({ success: false, error: 'Patient is already checked in' });
+    }
+
+    // Update check-in fields
+    appointment.checkInStatus = 'CHECKED_IN';
+    appointment.checkedInAt = new Date();
+    appointment.checkedInBy = req.user.id;
+    appointment.status = 'Checked In'; // Update main status to Checked In
+    
+    await appointment.save();
+
+    res.status(200).json({ success: true, data: appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Get therapist's upcoming appointments
+// @route   GET /api/v1/appointments/therapist/upcoming
+// @access  Private (Therapist only)
+exports.getTherapistUpcomingAppointments = async (req, res, next) => {
+  try {
+    const therapistId = req.user.id;
+    
+    // Upcoming appointments are those scheduled for today or in the future
+    // and whose status is NOT completed, cancelled, or rejected.
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const filter = {
+      clinic: req.user.clinic,
+      therapist: therapistId,
+      date: { $gte: startOfToday },
+      status: { $in: ['Scheduled', 'Checked In', 'In Session', 'CONFIRMED', 'REQUESTED'] }
+    };
+
+    // If therapist has branch filter
+    if (req.user.branch) {
+      filter.branch = req.user.branch;
+    }
+
+    const appointments = await Appointment.find(filter)
+      .populate('patient')
+      .populate('therapist', 'name role')
+      .populate('branch', 'name')
+      .sort({ date: 1, startTime: 1 });
+
+    res.status(200).json({ success: true, count: appointments.length, data: appointments });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Get therapist's completed appointments
+// @route   GET /api/v1/appointments/therapist/completed
+// @access  Private (Therapist only)
+exports.getTherapistCompletedAppointments = async (req, res, next) => {
+  try {
+    const therapistId = req.user.id;
+
+    const filter = {
+      clinic: req.user.clinic,
+      therapist: therapistId,
+      status: { $in: ['Completed', 'Cancelled', 'Missed', 'REJECTED'] }
+    };
+
+    if (req.user.branch) {
+      filter.branch = req.user.branch;
+    }
+
+    const appointments = await Appointment.find(filter)
+      .populate('patient')
+      .populate('therapist', 'name role')
+      .populate('branch', 'name')
+      .sort({ date: -1, startTime: -1 });
+
+    res.status(200).json({ success: true, count: appointments.length, data: appointments });
   } catch (err) {
     next(err);
   }
