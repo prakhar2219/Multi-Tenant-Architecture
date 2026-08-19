@@ -91,6 +91,11 @@ export const AppProvider = ({ children }) => {
   const [activeNextVisit, setActiveNextVisit] = useState('');
   const [activeAffectedArea, setActiveAffectedArea] = useState('');
   const [activePatientResponse, setActivePatientResponse] = useState('');
+  const [activePastSurgeries, setActivePastSurgeries] = useState('');
+  const [activeSmoking, setActiveSmoking] = useState('');
+  const [activeAlcohol, setActiveAlcohol] = useState('');
+  const [activeAllergies, setActiveAllergies] = useState('');
+  const [activeCurrentMedications, setActiveCurrentMedications] = useState('');
   const [activeTreatmentPlan, setActiveTreatmentPlan] = useState(null);
 
   // Patient Clinical profile / treatment plan edit states
@@ -1337,6 +1342,14 @@ export const AppProvider = ({ children }) => {
         setActiveRestrictions('');
       }
 
+      const appt = appointments.find(a => a._id === appointmentId) || {};
+      const patient = appt.patient || {};
+      setActivePastSurgeries(patient.pastSurgeries || '');
+      setActiveSmoking(patient.smoking || '');
+      setActiveAlcohol(patient.alcohol || '');
+      setActiveAllergies(patient.allergies || '');
+      setActiveCurrentMedications(patient.currentMedications || '');
+
       setActivePrescriptions(sess.prescriptions || []);
       setActiveRecommendations(sess.recommendations || []);
       
@@ -1355,6 +1368,21 @@ export const AppProvider = ({ children }) => {
         body: JSON.stringify(updatedData)
       });
       setActiveSession(res.data);
+
+      const patientId = res.data?.patientId?._id || res.data?.patientId || res.data?.patient?._id || res.data?.patient;
+      if (patientId) {
+        await apiFetch(`/patients/${patientId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            pastSurgeries: activePastSurgeries,
+            smoking: activeSmoking,
+            alcohol: activeAlcohol,
+            allergies: activeAllergies,
+            currentMedications: activeCurrentMedications
+          })
+        });
+      }
+
       showToast('Session progress saved!');
     } catch (err) {
       showToast(err.message);
@@ -1368,6 +1396,21 @@ export const AppProvider = ({ children }) => {
         body: JSON.stringify(finalData)
       });
       setActiveSession(res.data);
+
+      const patientId = res.data?.patientId?._id || res.data?.patientId || res.data?.patient?._id || res.data?.patient;
+      if (patientId) {
+        await apiFetch(`/patients/${patientId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            pastSurgeries: activePastSurgeries,
+            smoking: activeSmoking,
+            alcohol: activeAlcohol,
+            allergies: activeAllergies,
+            currentMedications: activeCurrentMedications
+          })
+        });
+      }
+
       showToast('Clinical session completed successfully!');
       
       setActiveConductAppointmentId(null);
@@ -2273,6 +2316,11 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       activeNextVisit, setActiveNextVisit,
       activeAffectedArea, setActiveAffectedArea,
       activePatientResponse, setActivePatientResponse,
+      activePastSurgeries, setActivePastSurgeries,
+      activeSmoking, setActiveSmoking,
+      activeAlcohol, setActiveAlcohol,
+      activeAllergies, setActiveAllergies,
+      activeCurrentMedications, setActiveCurrentMedications,
       patientFileTab, setPatientFileTab,
       patientAllergies, setPatientAllergies,
       patientMedications, setPatientMedications,

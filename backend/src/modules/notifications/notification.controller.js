@@ -53,6 +53,26 @@ exports.markRead = async (req, res, next) => {
   }
 };
 
+// @desc    Mark all notifications as read for logged-in user
+// @route   PUT /api/v1/notifications/mark-all-read
+// @access  Private
+exports.markAllRead = async (req, res, next) => {
+  try {
+    let query = { clinic: req.user.clinic, status: 'Unread' };
+    if (req.user.userType === 'patient') {
+      query.recipient = req.user.id;
+    } else {
+      query.recipientType = 'Staff';
+    }
+
+    await Notification.updateMany(query, { $set: { status: 'Read', sentAt: new Date() } });
+
+    res.status(200).json({ success: true, message: 'All notifications marked as read' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // @desc    Simulate reminder jobs manually (Trigger notification rules immediately for testing)
 // @route   POST /api/v1/notifications/simulate-jobs
 // @access  Private/ClinicAdmin, SuperAdmin

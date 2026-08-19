@@ -12,8 +12,34 @@ import { getAge } from '../../../utils/helpers';
 
 export default function HealthSummary({
   user,
+  prescriptions = [],
   onEditDetails
 }) {
+  const getMedicationsList = () => {
+    // Find active prescriptions
+    let activePres = prescriptions.filter(p => p.status === 'Active');
+    // If no active ones, fallback to latest prescription
+    if (activePres.length === 0 && prescriptions.length > 0) {
+      activePres = [prescriptions[0]];
+    }
+    
+    // Extract unique medications
+    const list = [];
+    const seen = new Set();
+    activePres.forEach(p => {
+      if (p.medications && p.medications.length > 0) {
+        p.medications.forEach(m => {
+          const name = m.name?.trim();
+          if (name && !seen.has(name.toLowerCase())) {
+            seen.add(name.toLowerCase());
+            list.push(`${m.name} (${m.dosage || 'As prescribed'} - ${m.frequency || 'Daily'})`);
+          }
+        });
+      }
+    });
+    return list;
+  };
+
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
       
@@ -114,11 +140,14 @@ export default function HealthSummary({
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginBottom: 2 }}>Current Medications</Text>
-            {user.currentMedications ? user.currentMedications.split(',').map((m, i) => (
-              <Text key={i} style={{ fontSize: 12, color: '#475569', marginTop: 2, lineHeight: 16 }}>{m.trim()}</Text>
-            )) : (
-              <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>None Recorded</Text>
-            )}
+            {(() => {
+              const meds = getMedicationsList();
+              return meds.length > 0 ? meds.map((m, i) => (
+                <Text key={i} style={{ fontSize: 12, color: '#475569', marginTop: 2, lineHeight: 16 }}>{m}</Text>
+              )) : (
+                <Text style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>None Recorded</Text>
+              );
+            })()}
           </View>
           <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
         </TouchableOpacity>

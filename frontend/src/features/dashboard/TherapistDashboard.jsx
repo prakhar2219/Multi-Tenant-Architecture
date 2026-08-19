@@ -64,7 +64,7 @@ export default function TherapistDashboard() {
     therapistCompletedAppts,
     fetchTherapistAppointments,
     handleStartSession,
-    activeSession,
+    activeSession, setActiveSession,
     activeTreatmentPlan, setActiveTreatmentPlan,
     fetchActiveTreatmentPlan,
     handleCreateTreatmentPlan,
@@ -90,6 +90,11 @@ export default function TherapistDashboard() {
     activeNextVisit, setActiveNextVisit,
     activeAffectedArea, setActiveAffectedArea,
     activePatientResponse, setActivePatientResponse,
+    activePastSurgeries, setActivePastSurgeries,
+    activeSmoking, setActiveSmoking,
+    activeAlcohol, setActiveAlcohol,
+    activeAllergies, setActiveAllergies,
+    activeCurrentMedications, setActiveCurrentMedications,
     appointmentRequests, setAppointmentRequests,
     caExerciseTemplates,
     user,
@@ -124,6 +129,75 @@ export default function TherapistDashboard() {
 
   const getFallbackAppts = () => [];
 
+  const handleUploadSessionDocument = async () => {
+    if (!sessionDocFile) {
+      showToast('Please select a file to upload first.');
+      return;
+    }
+    if (!sessionDocTitle.trim()) {
+      showToast('Please enter a document title.');
+      return;
+    }
+    const sessionAppt = appointments.find(a => a._id === activeConductAppointmentId) || {};
+    const sessionPatient = activeSession?.patient || sessionAppt.patient;
+    const patientId = sessionPatient?._id || activeSession?.patientId;
+    if (!patientId) {
+      showToast('Error: Patient profile not found in active session.');
+      return;
+    }
+
+    setIsUploadingSessionDoc(true);
+    try {
+      const formData = new FormData();
+      formData.append('document', sessionDocFile);
+
+      const uploadRes = await apiFetch('/patients/upload-document', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!uploadRes || !uploadRes.url) {
+        throw new Error('Upload failed: Did not return file URL');
+      }
+
+      const finalUrl = uploadRes.url;
+      const currentDocs = sessionPatient?.medicalDocuments || [];
+      const newDocs = [...currentDocs, { title: sessionDocTitle.trim(), url: finalUrl }];
+
+      // Update patient in the database
+      const res = await apiFetch(`/patients/${patientId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ medicalDocuments: newDocs })
+      });
+
+      // Update local active session state
+      setActiveSession({
+        ...activeSession,
+        patient: res.data
+      });
+
+      // Refresh therapist appointments to sync the patient record everywhere
+      if (typeof fetchTherapistAppointments === 'function') {
+        await fetchTherapistAppointments();
+      }
+
+      showToast('Document uploaded and linked to patient file successfully!');
+      setSessionDocTitle('');
+      setSessionDocFile(null);
+      // Clear file input
+      const fileInput = document.getElementById('session-doc-file-input');
+      if (fileInput) fileInput.value = '';
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setIsUploadingSessionDoc(false);
+    }
+  };
+
+  const [sessionDocTitle, setSessionDocTitle] = React.useState('');
+  const [sessionDocFile, setSessionDocFile] = React.useState(null);
+  const [isUploadingSessionDoc, setIsUploadingSessionDoc] = React.useState(false);
+  const [previewDoc, setPreviewDoc] = React.useState(null);
   const [availSelectedDate, setAvailSelectedDate] = React.useState(new Date());
   const [selectedAppt, setSelectedAppt] = React.useState(null);
   const [sessionApptExercises, setSessionApptExercises] = React.useState([]);
@@ -1515,6 +1589,9 @@ export default function TherapistDashboard() {
                                       <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Gender:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.gender || 'N/A'}</strong></div>
                                       <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Blood Group:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.bloodGroup || 'O+'}</strong></div>
                                       <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Height / Weight:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.height || 'N/A'} / {sessionPatient.weight || 'N/A'}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Past Surgeries:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.pastSurgeries || 'None'}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Smoking Status:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.smoking || 'N/A'}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Alcohol Status:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.alcohol || 'N/A'}</strong></div>
                                       <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Phone Number:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.phone || 'N/A'}</strong></div>
                                       <div><span style={{ color: 'var(--text-muted)', fontWeight: '500' }}>Email Address:</span> <strong style={{ color: 'var(--text-primary)', marginLeft: '4px' }}>{sessionPatient.email || 'N/A'}</strong></div>
                                       <div style={{ gridColumn: 'span 2' }}>
@@ -1720,9 +1797,113 @@ export default function TherapistDashboard() {
                                     </div>
                                   </div>
 
+                                  {/* Patient Uploaded Documents Card */}
+                                  <div className="glass-panel" style={{ padding: '24px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>
+                                    <h3 style={{ margin: '0 0 16px 0', fontSize: '1.15rem', fontWeight: '800', color: 'var(--secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                      Patient Uploaded Documents
+                                    </h3>
+                                    {(!sessionPatient.medicalDocuments || sessionPatient.medicalDocuments.filter(d => d.url.startsWith('data:')).length === 0) ? (
+                                      <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                        No documents uploaded by patient yet.
+                                      </div>
+                                    ) : (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                        {sessionPatient.medicalDocuments.filter(d => d.url.startsWith('data:')).map((doc, idx) => (
+                                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', backgroundColor: 'rgba(255, 255, 255, 0.02)', borderRadius: '6px', border: '1px solid var(--border-light)' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                              <span style={{ fontWeight: '600', fontSize: '0.9rem', color: 'var(--text-primary)' }}>{doc.title}</span>
+                                              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Uploaded: {new Date(doc.uploadedAt).toLocaleDateString()}</span>
+                                            </div>
+                                            <button 
+                                              type="button" 
+                                              className="btn btn-outline" 
+                                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                                              onClick={() => setPreviewDoc(doc)}
+                                            >
+                                              View
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+
                                 </div>
 
                               </div>
+
+                              {/* Document Preview Modal */}
+                              {previewDoc && (
+                                <div style={{
+                                  position: 'fixed',
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  backgroundColor: 'rgba(0,0,0,0.7)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  zIndex: 1050,
+                                  backdropFilter: 'blur(5px)'
+                                }}>
+                                  <div className="glass-panel" style={{
+                                    width: '800px',
+                                    maxWidth: '95%',
+                                    height: '85vh',
+                                    padding: '24px',
+                                    backgroundColor: 'var(--bg-card)',
+                                    border: '1px solid var(--border-light)',
+                                    borderRadius: '16px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '16px'
+                                  }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.25rem', fontWeight: '800' }}>
+                                        Document Preview: {previewDoc.title}
+                                      </h3>
+                                      <button 
+                                        type="button" 
+                                        className="btn btn-outline"
+                                        onClick={() => setPreviewDoc(null)}
+                                        style={{ padding: '6px 16px', borderColor: '#EF4444', color: '#EF4444' }}
+                                      >
+                                        Close
+                                      </button>
+                                    </div>
+                                    
+                                    <div style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                      {previewDoc.url.startsWith('data:image') || previewDoc.url.match(/\.(jpeg|jpg|gif|png)$/i) ? (
+                                        <img 
+                                          src={previewDoc.url} 
+                                          alt={previewDoc.title} 
+                                          style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} 
+                                        />
+                                      ) : previewDoc.url.startsWith('data:application/pdf') || previewDoc.url.endsWith('.pdf') ? (
+                                        <iframe 
+                                          src={previewDoc.url} 
+                                          title={previewDoc.title} 
+                                          style={{ width: '100%', height: '100%', border: 'none' }} 
+                                        />
+                                      ) : (
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', color: 'var(--text-secondary)' }}>
+                                          <span>Preview not supported for this file type.</span>
+                                          <a 
+                                            href={previewDoc.url} 
+                                            download={previewDoc.title}
+                                            target="_blank" 
+                                            rel="noopener noreferrer" 
+                                            className="btn btn-primary"
+                                          >
+                                            Download Document
+                                          </a>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
 
                               {/* Past Visit Details Modal */}
                               {viewingPastVisit && (
@@ -2438,7 +2619,7 @@ export default function TherapistDashboard() {
                                 placeholder="e.g. Patient shows 10% progress in flexion range since last week." 
                                 rows="3"
                               />
-                            </div>
+                          </div>
                           </div>
                         )}
 
@@ -4040,6 +4221,47 @@ export default function TherapistDashboard() {
                                 required
                               />
                             </div>
+
+                            {/* Upload Clinical Document Section */}
+                            <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '20px', marginTop: '10px' }}>
+                              <h4 style={{ color: 'var(--secondary)', margin: '0 0 14px 0', fontSize: '1rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.03em' }}>📁 Upload Clinical Document / Report</h4>
+                              <p style={{ margin: '0 0 16px 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                                Upload any diagnostic reports, clinical findings, or reference sheets. This document will be instantly shared with the patient in their app under "Uploaded by Clinic".
+                              </p>
+                              
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', alignItems: 'end', marginBottom: '16px' }}>
+                                <div className="form-group">
+                                  <label className="form-label">Document Title</label>
+                                  <input 
+                                    type="text" 
+                                    className="form-input" 
+                                    value={sessionDocTitle} 
+                                    onChange={(e) => setSessionDocTitle(e.target.value)} 
+                                    placeholder="e.g. Session 5 Progress Report" 
+                                  />
+                                </div>
+                                <div className="form-group">
+                                  <label className="form-label">Select Document File</label>
+                                  <input 
+                                    id="session-doc-file-input"
+                                    type="file" 
+                                    className="form-input" 
+                                    onChange={(e) => setSessionDocFile(e.target.files[0])} 
+                                    style={{ padding: '8px 12px' }}
+                                  />
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={handleUploadSessionDocument}
+                                disabled={isUploadingSessionDoc}
+                                style={{ padding: '10px 24px', fontWeight: '600' }}
+                              >
+                                {isUploadingSessionDoc ? 'Uploading...' : '⬆ Upload & Link to Patient Record'}
+                              </button>
+                            </div>
                           </div>
                         )}
 
@@ -5573,9 +5795,14 @@ export default function TherapistDashboard() {
                                 <h4 style={{ margin: 0, fontSize: '0.9rem' }}>{doc.title}</h4>
                                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Uploaded: {new Date(doc.uploadedAt).toLocaleDateString()}</span>
                               </div>
-                              <a href={doc.url} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
+                              <button 
+                                type="button" 
+                                className="btn btn-outline" 
+                                style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                                onClick={() => setPreviewDoc(doc)}
+                              >
                                 View File ↗
-                              </a>
+                              </button>
                             </div>
                           ))}
                         </div>

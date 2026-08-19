@@ -159,6 +159,9 @@ export default function AppOrchestrator() {
   const [editMedicalConditions, setEditMedicalConditions] = useState('');
   const [editHeight, setEditHeight] = useState('');
   const [editWeight, setEditWeight] = useState('');
+  const [editPastSurgeries, setEditPastSurgeries] = useState('');
+  const [editSmoking, setEditSmoking] = useState('');
+  const [editAlcohol, setEditAlcohol] = useState('');
 
   // Emergency contact fields
   const [editEmergencyName, setEditEmergencyName] = useState('');
@@ -886,7 +889,10 @@ export default function AppOrchestrator() {
           medicalConditions: editMedicalConditions,
           bloodGroup: editBloodGroup,
           height: editHeight,
-          weight: editWeight
+          weight: editWeight,
+          pastSurgeries: editPastSurgeries,
+          smoking: editSmoking,
+          alcohol: editAlcohol
         })
       });
       setUser(prev => ({
@@ -907,7 +913,10 @@ export default function AppOrchestrator() {
         medicalConditions: res.data.medicalConditions || editMedicalConditions,
         bloodGroup: res.data.bloodGroup || editBloodGroup,
         height: res.data.height || editHeight,
-        weight: res.data.weight || editWeight
+        weight: res.data.weight || editWeight,
+        pastSurgeries: res.data.pastSurgeries || editPastSurgeries,
+        smoking: res.data.smoking || editSmoking,
+        alcohol: res.data.alcohol || editAlcohol
       }));
       setShowEditProfile(false);
       Alert.alert('Success', 'Profile updated successfully!');
@@ -931,13 +940,14 @@ export default function AppOrchestrator() {
     try {
       const unread = notifications.filter(n => n.status !== 'Read');
       if (unread.length === 0) return;
-      setLoading(true);
-      await Promise.all(unread.map(n => wrapApiFetch(`/notifications/${n._id}/read`, { method: 'PUT' })));
+      
+      // Instantly clear status locally for responsive Whatsapp-like experience
       setNotifications(prev => prev.map(n => ({ ...n, status: 'Read' })));
+      
+      // Sync with backend in a single network request
+      await wrapApiFetch('/notifications/mark-all-read', { method: 'PUT' });
     } catch (err) {
-      Alert.alert('Error', err.message);
-    } finally {
-      setLoading(false);
+      console.log('Failed to mark all read:', err.message);
     }
   };
 
@@ -1328,7 +1338,10 @@ export default function AppOrchestrator() {
 
         <TouchableOpacity 
           style={styles.notificationButton}
-          onPress={() => setShowNotificationsModal(true)}
+          onPress={() => {
+            setShowNotificationsModal(true);
+            handleMarkAllNotificationsRead();
+          }}
         >
           <MaterialCommunityIcons name="bell-outline" size={24} color="#083b66" />
           {unreadCount > 0 && (
@@ -1543,6 +1556,12 @@ export default function AppOrchestrator() {
               setEditHeight={setEditHeight}
               editWeight={editWeight}
               setEditWeight={setEditWeight}
+              editPastSurgeries={editPastSurgeries}
+              setEditPastSurgeries={setEditPastSurgeries}
+              editSmoking={editSmoking}
+              setEditSmoking={setEditSmoking}
+              editAlcohol={editAlcohol}
+              setEditAlcohol={setEditAlcohol}
               handleStatePress={handleStatePress}
               handleCountryPress={handleCountryPress}
               handleBloodGroupPress={handleBloodGroupPress}

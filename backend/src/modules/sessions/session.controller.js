@@ -343,6 +343,24 @@ exports.completeSession = async (req, res, next) => {
       });
     }
 
+    // 4. Follow-up notification (if required)
+    if (session.followUp && session.followUp.required === 'Yes' && session.followUp.nextVisit) {
+      const formattedDate = new Date(session.followUp.nextVisit).toLocaleDateString('en-US', {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+      await Notification.create({
+        clinic: session.clinic,
+        recipient: session.patientId,
+        recipientType: 'Patient',
+        message: `Your therapist has recommended a follow-up appointment for you on ${formattedDate}.`,
+        type: 'FollowUp',
+        status: 'Unread'
+      });
+    }
+
     res.status(200).json({ success: true, data: session });
   } catch (err) {
     next(err);
@@ -388,3 +406,4 @@ exports.getSessionByAppointment = async (req, res, next) => {
     next(err);
   }
 };
+// End of Session Controller logic

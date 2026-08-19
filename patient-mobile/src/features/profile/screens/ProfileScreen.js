@@ -85,6 +85,12 @@ export default function ProfileScreen({
   setEditHeight,
   editWeight,
   setEditWeight,
+  editPastSurgeries,
+  setEditPastSurgeries,
+  editSmoking,
+  setEditSmoking,
+  editAlcohol,
+  setEditAlcohol,
   handleStatePress,
   handleCountryPress,
   handleBloodGroupPress,
@@ -204,6 +210,12 @@ export default function ProfileScreen({
           setEditHeight={setEditHeight}
           editWeight={editWeight}
           setEditWeight={setEditWeight}
+          editPastSurgeries={editPastSurgeries}
+          setEditPastSurgeries={setEditPastSurgeries}
+          editSmoking={editSmoking}
+          setEditSmoking={setEditSmoking}
+          editAlcohol={editAlcohol}
+          setEditAlcohol={setEditAlcohol}
           handleStatePress={handleStatePress}
           handleCountryPress={handleCountryPress}
           handleBloodGroupPress={handleBloodGroupPress}
@@ -1166,6 +1178,9 @@ export default function ProfileScreen({
                       setEditMedicalConditions(user.medicalConditions || user.relevantClinicalInfo || '');
                       setEditHeight(user.height || '');
                       setEditWeight(user.weight || '');
+                      setEditPastSurgeries(user.pastSurgeries || '');
+                      setEditSmoking(user.smoking || '');
+                      setEditAlcohol(user.alcohol || '');
                       
                       parseDobToTemp(user.dob);
                       setShowEditProfile(true);

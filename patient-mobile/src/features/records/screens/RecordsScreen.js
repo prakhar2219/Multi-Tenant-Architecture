@@ -93,6 +93,7 @@ export default function RecordsScreen({
           {recordsSubScreen === 'health_summary' && (
             <HealthSummary 
               user={user} 
+              prescriptions={prescriptions}
               onEditDetails={() => {
                 setRecordsSubScreen(null);
                 setActiveTab('profile');

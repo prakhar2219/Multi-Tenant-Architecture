@@ -39,6 +39,12 @@ export default function EditProfile({
   setEditHeight,
   editWeight,
   setEditWeight,
+  editPastSurgeries,
+  setEditPastSurgeries,
+  editSmoking,
+  setEditSmoking,
+  editAlcohol,
+  setEditAlcohol,
   handleStatePress,
   handleCountryPress,
   handleBloodGroupPress,
@@ -348,6 +354,48 @@ export default function EditProfile({
               value={editMedicalConditions} 
               onChangeText={setEditMedicalConditions}
               placeholder="None recorded"
+            />
+          </View>
+        </View>
+
+        {/* Past Surgeries (Editable) */}
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Past Surgeries</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#FFFFFF', paddingHorizontal: 12 }}>
+            <MaterialCommunityIcons name="content-cut" size={18} color="#94A3B8" style={{ marginRight: 8, transform: [{ rotate: '90deg' }] }} />
+            <TextInput 
+              style={{ flex: 1, height: 44, color: Colors.primaryDark, fontSize: 14 }} 
+              value={editPastSurgeries} 
+              onChangeText={setEditPastSurgeries}
+              placeholder="e.g. Appendectomy (2018)"
+            />
+          </View>
+        </View>
+
+        {/* Smoking Status (Editable) */}
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Smoking Status</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#FFFFFF', paddingHorizontal: 12 }}>
+            <MaterialCommunityIcons name="smoking-off" size={18} color="#94A3B8" style={{ marginRight: 8 }} />
+            <TextInput 
+              style={{ flex: 1, height: 44, color: Colors.primaryDark, fontSize: 14 }} 
+              value={editSmoking} 
+              onChangeText={setEditSmoking}
+              placeholder="e.g. Non-smoker, Smoker"
+            />
+          </View>
+        </View>
+
+        {/* Alcohol Status (Editable) */}
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 6 }}>Alcohol Status</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, backgroundColor: '#FFFFFF', paddingHorizontal: 12 }}>
+            <MaterialCommunityIcons name="glass-wine" size={18} color="#94A3B8" style={{ marginRight: 8 }} />
+            <TextInput 
+              style={{ flex: 1, height: 44, color: Colors.primaryDark, fontSize: 14 }} 
+              value={editAlcohol} 
+              onChangeText={setEditAlcohol}
+              placeholder="e.g. Non-drinker, Social drinker"
             />
           </View>
         </View>
