@@ -51,7 +51,11 @@ exports.getPatient = async (req, res, next) => {
 // @route   POST /api/v1/patients
 // @access  Private (Staff only)
 exports.createPatient = async (req, res, next) => {
-  const { name, email, password, phone, branch, primaryBranch, assignedTherapist, emergencyContact, medicalHistory, injuryNotes } = req.body;
+  const { 
+    name, email, password, phone, branch, primaryBranch, assignedTherapist, 
+    emergencyContact, medicalHistory, injuryNotes,
+    dob, gender, address, city, stateVal, pinCode, country, status
+  } = req.body;
 
   try {
     let resolvedBranchId = primaryBranch || branch;
@@ -85,7 +89,15 @@ exports.createPatient = async (req, res, next) => {
       phone,
       emergencyContact,
       medicalHistory,
-      injuryNotes
+      injuryNotes,
+      dob,
+      gender,
+      address,
+      city,
+      stateVal,
+      pinCode,
+      country,
+      status
     });
 
     res.status(201).json({ success: true, data: patient });
@@ -100,6 +112,10 @@ exports.createPatient = async (req, res, next) => {
 exports.updatePatient = async (req, res, next) => {
   try {
     const filter = scopeService.getPatientFilter(req.user, { _id: req.params.id });
+    const existingPatient = await Patient.findOne(filter);
+    if (!existingPatient) {
+      return res.status(404).json({ success: false, error: 'Patient not found' });
+    }
 
     if (req.body.branch) {
       req.body.primaryBranch = req.body.branch;
@@ -113,6 +129,34 @@ exports.updatePatient = async (req, res, next) => {
       }
     }
 
+    // Auto-archive existing plan if a new treatmentPlan is specified and is different
+    if (req.body.treatmentPlan && existingPatient.treatmentPlan && existingPatient.treatmentPlan.condition) {
+      const oldPlan = existingPatient.treatmentPlan;
+      const Visit = require('../../models/Visit');
+      const completedSessionsCount = await Visit.countDocuments({ patient: existingPatient._id, status: 'Completed' });
+      
+      const isStatusCompleting = req.body.treatmentPlan.status === 'Completed' && oldPlan.status !== 'Completed';
+      const isConditionChanging = req.body.treatmentPlan.condition !== oldPlan.condition;
+      
+      if (isConditionChanging || isStatusCompleting) {
+        req.body.treatmentPlanHistory = [
+          ...(existingPatient.treatmentPlanHistory || []),
+          {
+            condition: oldPlan.condition,
+            goals: oldPlan.goals,
+            approach: oldPlan.approach,
+            frequency: oldPlan.frequency,
+            duration: oldPlan.duration,
+            plannedSessions: oldPlan.plannedSessions,
+            completedSessions: completedSessionsCount,
+            status: oldPlan.status === 'None' ? 'Completed' : oldPlan.status,
+            startDate: oldPlan.startDate || existingPatient.createdAt,
+            endDate: new Date()
+          }
+        ];
+      }
+    }
+
     const patient = await Patient.findOneAndUpdate(filter, req.body, {
       new: true,
       runValidators: true
@@ -120,6 +164,23 @@ exports.updatePatient = async (req, res, next) => {
 
     if (!patient) {
       return res.status(404).json({ success: false, error: 'Patient not found' });
+    }
+
+    // Auto-create a notification if the treatmentPlan was updated
+    if (req.body.treatmentPlan) {
+      const Notification = require('../../models/Notification');
+      try {
+        await Notification.create({
+          clinic: patient.clinic,
+          recipient: patient._id,
+          recipientType: 'Patient',
+          message: `Your active Treatment Plan has been updated for: ${patient.treatmentPlan?.condition || 'General Care Recovery'}.`,
+          type: 'System',
+          status: 'Unread'
+        });
+      } catch (notifErr) {
+        console.error('Failed to create treatment plan update notification:', notifErr);
+      }
     }
 
     res.status(200).json({ success: true, data: patient });

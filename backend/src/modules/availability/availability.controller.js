@@ -142,3 +142,53 @@ exports.deleteAvailability = async (req, res, next) => {
     next(err);
   }
 };
+
+// @desc    Get therapist's repeating weekly schedule (unavailability)
+// @route   GET /api/v1/therapist/availability/weekly-schedule
+// @access  Private (Therapist only)
+exports.getWeeklySchedule = async (req, res, next) => {
+  try {
+    if (req.user.role !== 'THERAPIST') {
+      return res.status(403).json({ success: false, error: 'Only therapists can manage their schedule' });
+    }
+
+    const User = require('../../models/User');
+    const user = await User.findById(req.user.id).select('weeklyUnavailability');
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'Therapist not found' });
+    }
+
+    res.status(200).json({ success: true, data: user.weeklyUnavailability || [] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Save/update therapist's repeating weekly schedule (unavailability)
+// @route   POST /api/v1/therapist/availability/weekly-schedule
+// @access  Private (Therapist only)
+exports.saveWeeklySchedule = async (req, res, next) => {
+  try {
+    if (req.user.role !== 'THERAPIST') {
+      return res.status(403).json({ success: false, error: 'Only therapists can manage their schedule' });
+    }
+
+    const { weeklyUnavailability } = req.body;
+    if (!Array.isArray(weeklyUnavailability)) {
+      return res.status(400).json({ success: false, error: 'weeklyUnavailability array is required' });
+    }
+
+    const User = require('../../models/User');
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'Therapist not found' });
+    }
+
+    user.weeklyUnavailability = weeklyUnavailability;
+    await user.save();
+
+    res.status(200).json({ success: true, data: user.weeklyUnavailability });
+  } catch (err) {
+    next(err);
+  }
+};

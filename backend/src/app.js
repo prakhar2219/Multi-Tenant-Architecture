@@ -24,6 +24,13 @@ const app = express();
 // Middlewares
 const path = require('path');
 app.use(cors());
+
+// Custom request logger
+app.use((req, res, next) => {
+  console.log(`[API] ${req.method} ${req.url} - Body:`, JSON.stringify(req.body));
+  next();
+});
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 const uploadStaticDir = process.env.VERCEL

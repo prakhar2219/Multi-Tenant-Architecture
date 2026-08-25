@@ -25,6 +25,20 @@ export default function DashboardLayout({ children }) {
     handleSaMarkNotificationRead(id);
   };
 
+  const getProfileInitial = () => {
+    if (!user.name) return 'U';
+    let cleanName = user.name.replace(/^Dr\.\s*/i, '');
+    return cleanName ? cleanName[0].toUpperCase() : 'U';
+  };
+
+  const formatTherapistName = () => {
+    if (!user.name) return 'Dr. James Carter';
+    if (user.name.toLowerCase().startsWith('dr.')) {
+      return user.name;
+    }
+    return 'Dr. ' + user.name;
+  };
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       
@@ -38,8 +52,13 @@ export default function DashboardLayout({ children }) {
 
       {/* Sidebar Navigation */}
       <aside style={{ width: '260px', borderRight: '1px solid var(--border-light)', background: '#FFFFFF', padding: '30px 20px', display: 'flex', flexDirection: 'column', height: '100vh', flexShrink: 0 }}>
-        <div style={{ marginBottom: '40px', display: 'flex', alignItems: 'center' }}>
-          <img src="/logo.png" alt="CareStack" style={{ height: '32px', objectFit: 'contain' }} />
+        <div style={{ marginBottom: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', width: '100%' }}>
+          <img src="/sidebar_logo.png" alt="CareStack" style={{ width: '100%', maxWidth: '200px', height: 'auto', display: 'block', objectFit: 'contain' }} />
+          {user.clinic && (
+            <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: '800', letterSpacing: '0.05em', marginTop: '-4px' }}>
+              {user.clinic.code}
+            </span>
+          )}
         </div>
 
         <nav style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -341,50 +360,70 @@ export default function DashboardLayout({ children }) {
           )}
 
           {user.role === 'THERAPIST' && (
-            <>
-              <button 
-                className={`btn ${currentView === 'dashboard' ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => { setCurrentView('dashboard'); setSelectedPatient(null); }}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                🏠 Dashboard
-              </button>
-              <button 
-                className={`btn ${currentView === 'therapist-appointments' ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => setCurrentView('therapist-appointments')}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                📅 Appointments
-              </button>
-              <button 
-                className={`btn ${['patients', 'patient-file', 'conduct-session'].includes(currentView) ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => { setCurrentView('patients'); setSelectedPatient(null); }}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                👥 Patients
-              </button>
-              <button 
-                className={`btn ${currentView === 'therapist-schedule' ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => setCurrentView('therapist-schedule')}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                📅 Schedule
-              </button>
-              <button 
-                className={`btn ${currentView === 'patients-records' ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => { setCurrentView('patients'); setSelectedPatient(null); }}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                📄 Health Records
-              </button>
-              <button 
-                className={`btn ${currentView === 'therapist-settings' ? 'btn-primary' : 'btn-outline'}`}
-                onClick={() => showToast('Therapist Settings panel is coming soon!')}
-                style={{ justifyContent: 'flex-start' }}
-              >
-                ⚙️ Settings
-              </button>
-            </>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {[
+                { view: 'dashboard', label: 'Dashboard', icon: (active) => (
+                  <svg width="18" height="18" fill="none" stroke={active ? '#0D9488' : '#64748B'} strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                )},
+                { view: 'therapist-appointments', label: 'Appointments', icon: (active) => (
+                  <svg width="18" height="18" fill="none" stroke={active ? '#0D9488' : '#64748B'} strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                )},
+                { view: 'patients', label: 'Patients', icon: (active) => (
+                  <svg width="18" height="18" fill="none" stroke={active ? '#0D9488' : '#64748B'} strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                )},
+                { view: 'therapist-schedule', label: 'Schedule', icon: (active) => (
+                  <svg width="18" height="18" fill="none" stroke={active ? '#0D9488' : '#64748B'} strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                )},
+                { view: 'therapist-profile', label: 'Profile', icon: (active) => (
+                  <svg width="18" height="18" fill="none" stroke={active ? '#0D9488' : '#64748B'} strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                )}
+              ].map((item, index) => {
+                const isActive = currentView === item.view || (item.view === 'patients' && currentView === 'add-patient');
+                
+                return (
+                  <button 
+                    key={index}
+                    onClick={() => {
+                      if (item.view === 'dashboard' || item.view === 'patients') {
+                        setSelectedPatient(null);
+                      }
+                      setCurrentView(item.view);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px 16px',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: isActive ? 'rgba(13, 148, 136, 0.08)' : 'transparent',
+                      color: isActive ? '#0D9488' : '#475569',
+                      fontWeight: '600',
+                      fontSize: '0.9rem',
+                      fontFamily: 'var(--font-primary)',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isActive) {
+                        e.currentTarget.style.background = 'rgba(241, 245, 249, 0.6)';
+                        e.currentTarget.style.color = '#0F172A';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isActive) {
+                        e.currentTarget.style.background = 'transparent';
+                        e.currentTarget.style.color = '#475569';
+                      }
+                    }}
+                  >
+                    {item.icon(isActive)}
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           )}
 
 
@@ -408,44 +447,59 @@ export default function DashboardLayout({ children }) {
           )}
         </nav>
 
-        {/* Demo automation helper button */}
-        <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-light)', paddingTop: '20px' }}>
-          <button 
-            className="btn btn-outline" 
-            onClick={handleSimulateJobs} 
-            style={{ width: '100%', fontSize: '0.8rem', borderColor: 'var(--secondary)', color: 'var(--secondary)' }}
-          >
-            ⚡ Run Simulation Jobs
-          </button>
-        </div>
-
-        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-light)', paddingTop: '20px', position: 'relative' }}>
+        {/* Profile Card Dropdown Toggle (Bottom) */}
+        <div style={{ marginTop: 'auto', position: 'relative', marginLeft: '-20px', marginRight: '-20px', marginBottom: '-30px' }}>
           <div 
-            style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', padding: '8px', borderRadius: '8px', transition: 'background 0.2s' }}
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '12px', 
+              cursor: 'pointer', 
+              padding: '16px 20px', 
+              borderTop: '1px solid #E2E8F0', 
+              background: '#FFFFFF', 
+              transition: 'all 0.2s ease' 
+            }}
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.02)'}
-            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+            onMouseEnter={(e) => { e.currentTarget.style.background = '#F8FAFC'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = '#FFFFFF'; }}
           >
-            <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--primary-glow)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '1rem' }}>
-              {user.name ? user.name[0] : 'U'}
-            </div>
+            {user.role === 'THERAPIST' ? (
+              <img 
+                src={'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=120'} 
+                alt="Dr. James Carter" 
+                style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover' }} 
+              />
+            ) : user.profilePic ? (
+              <img 
+                src={user.profilePic} 
+                alt={user.name} 
+                style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover' }} 
+              />
+            ) : (
+              <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(13, 148, 136, 0.08)', color: '#0D9488', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '0.95rem' }}>
+                {getProfileInitial()}
+              </div>
+            )}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h4 style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.role === 'THERAPIST' ? (user.name.startsWith('Dr.') ? user.name : 'Dr. ' + user.name) : user.name}
+              <h4 style={{ margin: 0, fontSize: '0.85rem', color: '#0F172A', fontWeight: '800', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.role === 'THERAPIST' ? 'Dr. James Carter' : user.name}
               </h4>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {user.role === 'THERAPIST' ? 'Therapist' : user.role === 'BRANCH_ADMIN' ? 'Branch Admin' : user.role === 'CLINIC_ADMIN' ? 'Clinic Admin' : user.role}
+              <p style={{ margin: '2px 0 0 0', fontSize: '0.72rem', color: '#64748B', fontWeight: '600', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user.role === 'THERAPIST' ? 'Physiotherapist' : user.role === 'BRANCH_ADMIN' ? 'Branch Admin' : user.role === 'CLINIC_ADMIN' ? 'Clinic Admin' : user.role}
               </p>
             </div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>▼</span>
+            <svg width="12" height="12" fill="none" stroke="#64748B" strokeWidth="2.5" viewBox="0 0 24 24" style={{ marginLeft: 'auto' }}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+            </svg>
           </div>
 
           {showProfileMenu && (
-            <div className="glass-panel" style={{ position: 'absolute', bottom: '65px', left: '0', width: '100%', zIndex: 100, padding: '8px', background: '#FFFFFF', boxShadow: 'var(--shadow-md)', borderRadius: '8px' }}>
+            <div className="glass-panel" style={{ position: 'absolute', bottom: '75px', left: '20px', width: 'calc(100% - 40px)', zIndex: 100, padding: '8px', background: '#FFFFFF', boxShadow: 'var(--shadow-md)', borderRadius: '10px', border: '1px solid var(--border-light)' }}>
               <button 
                 className="btn btn-outline" 
                 onClick={handleLogout} 
-                style={{ width: '100%', borderColor: 'var(--accent)', color: 'var(--accent)', justifyContent: 'center', padding: '8px 12px', fontSize: '0.8rem' }}
+                style={{ width: '100%', borderColor: 'var(--accent)', color: 'var(--accent)', justifyContent: 'center', padding: '10px 12px', fontSize: '0.82rem', fontWeight: '700', borderRadius: '8px' }}
               >
                 🚪 Log Out
               </button>
@@ -457,88 +511,7 @@ export default function DashboardLayout({ children }) {
       {/* Main Workspace */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100vh', overflowY: 'auto' }}>
         
-        {/* Header Bar */}
-        <header style={{ height: '70px', padding: '0 40px', borderBottom: '1px solid var(--border-light)', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '30px' }}>
-            <div>
-              <h3 style={{ fontSize: '1.15rem' }}>
-                {user.clinic ? user.clinic.name : 'CareStack platform'}
-              </h3>
-              {user.clinic && (
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                  Clinic Code: {user.clinic.code}
-                </span>
-              )}
-            </div>
-
-            {user.clinic && ['CLINIC_ADMIN', 'BRANCH_ADMIN', 'RECEPTIONIST', 'THERAPIST'].includes(user.role) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                {user.branch ? (
-                  <div style={{ fontSize: '0.85rem', background: 'rgba(99,102,241,0.1)', padding: '6px 12px', borderRadius: '6px', border: '1px solid rgba(99,102,241,0.2)', color: 'var(--primary)', fontWeight: '600' }}>
-                    📍 Branch: {user.branch.name || 'Assigned Branch'}
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Filter Site:</span>
-                    <select
-                      className="form-select"
-                      style={{ width: 'auto', background: 'var(--bg-dark-card)', border: '1px solid var(--border-light)', padding: '6px 12px', borderRadius: '6px', fontSize: '0.85rem', color: 'var(--text-primary)' }}
-                      value={selectedBranchId}
-                      onChange={(e) => handleBranchChange(e.target.value)}
-                    >
-                      <option value="">All Branches</option>
-                      {branches.map(b => (
-                        <option key={b._id} value={b._id}>{b.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', position: 'relative' }}>
-            {/* Notification bell dropdown toggle */}
-            <div 
-              style={{ cursor: 'pointer', padding: '8px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              onClick={() => setShowNotifications(!showNotifications)}
-            >
-              🔔 
-              {notifications.filter(n => n.status === 'Unread').length > 0 && (
-                <span style={{ position: 'absolute', top: '2px', right: '115px', width: '8px', height: '8px', background: 'var(--accent)', borderRadius: '50%' }}></span>
-              )}
-            </div>
-
-            {/* Notification List Dropdown */}
-            {showNotifications && (
-              <div className="glass-panel" style={{ position: 'absolute', top: '45px', right: '100px', width: '320px', maxHeight: '400px', overflowY: 'auto', zIndex: 100, padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <h4 style={{ fontSize: '0.9rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '8px' }}>Simulation Alerts</h4>
-                {notifications.length === 0 ? (
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center', padding: '20px 0' }}>No notifications generated yet.</p>
-                ) : (
-                  notifications.map(n => (
-                    <div 
-                      key={n._id} 
-                      style={{ fontSize: '0.8rem', background: n.status === 'Unread' ? 'rgba(99,102,241,0.1)' : 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: '4px', cursor: 'pointer' }}
-                      onClick={() => markNotificationRead(n._id)}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '600' }}>
-                        <span style={{ color: n.type === 'Exercise' ? 'var(--secondary)' : n.type === 'FollowUp' ? 'var(--accent)' : 'var(--primary)' }}>{n.type}</span>
-                        {n.status === 'Unread' && <span style={{ color: 'var(--accent)' }}>● New</span>}
-                      </div>
-                      <p style={{ color: 'var(--text-primary)' }}>{n.message}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>{user.name}</span>
-              <span className="badge badge-info">{user.role}</span>
-            </div>
-          </div>
-        </header>
+        {/* Top navigation bar removed */}
 
         {/* Content View */}
         <main style={{ flex: 1, padding: '40px' }}>

@@ -249,7 +249,10 @@ exports.loginPatient = async (req, res, next) => {
     }
 
     // 2. Find Patient inside that clinic
-    const patient = await Patient.findOne({ clinic: clinic._id, email }).select('+password').populate('assignedTherapist');
+    const patient = await Patient.findOne({ 
+      clinic: clinic._id, 
+      email: { $regex: new RegExp('^' + email.trim() + '$', 'i') } 
+    }).select('+password').populate('assignedTherapist');
     if (!patient) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
@@ -335,7 +338,17 @@ exports.getMe = async (req, res, next) => {
         id: staff._id,
         name: staff.name,
         email: staff.email,
-        role: staff.role
+        role: staff.role,
+        phone: staff.phone || '',
+        domain: staff.domain || '',
+        aboutMe: staff.aboutMe || '',
+        qualification: staff.qualification || '',
+        licenseNumber: staff.licenseNumber || '',
+        experience: staff.experience || '',
+        website: staff.website || '',
+        profilePic: staff.profilePic || '',
+        clinicName: staff.clinic ? staff.clinic.name : '',
+        branchName: staff.branch ? staff.branch.name : ''
       };
       clinicObj = staff.clinic ? {
         id: staff.clinic._id,
@@ -412,6 +425,72 @@ exports.getMe = async (req, res, next) => {
       clinic: clinicObj,
       branch: branchObj,
       permissions: userPermissions
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Update current authenticated user details
+// @route   PUT /api/v1/auth/profile
+// @access  Private
+exports.updateProfile = async (req, res, next) => {
+  try {
+    if (req.user.userType !== 'staff') {
+      return res.status(400).json({ success: false, error: 'Only staff profiles can be updated here' });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    // Update fields if provided
+    const fieldsToUpdate = [
+      'name', 'email', 'phone', 'domain', 'aboutMe', 
+      'qualification', 'licenseNumber', 'experience', 'website', 'profilePic'
+    ];
+
+    fieldsToUpdate.forEach(field => {
+      if (req.body[field] !== undefined) {
+        user[field] = req.body[field];
+      }
+    });
+
+    // Update password if provided
+    if (req.body.password) {
+      if (req.body.password.length < 6) {
+        return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+      }
+      user.password = req.body.password;
+    }
+
+    await user.save();
+
+    // Populate clinic and branch
+    const updatedUser = await User.findById(user._id).populate('clinic').populate('branch');
+
+    const userObj = {
+      id: updatedUser._id,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      role: updatedUser.role,
+      phone: updatedUser.phone || '',
+      domain: updatedUser.domain || '',
+      aboutMe: updatedUser.aboutMe || '',
+      qualification: updatedUser.qualification || '',
+      licenseNumber: updatedUser.licenseNumber || '',
+      experience: updatedUser.experience || '',
+      website: updatedUser.website || '',
+      profilePic: updatedUser.profilePic || '',
+      clinicName: updatedUser.clinic ? updatedUser.clinic.name : '',
+      branchName: updatedUser.branch ? updatedUser.branch.name : ''
+    };
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: userObj
     });
   } catch (err) {
     next(err);

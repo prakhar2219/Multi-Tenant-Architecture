@@ -308,7 +308,7 @@ exports.rescheduleAppointment = async (req, res, next) => {
 
   try {
     const appointment = await Appointment.findById(req.params.id)
-      .populate('therapist', 'name')
+      .populate('therapist', 'name weeklyUnavailability')
       .populate('patient', 'name');
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found' });
@@ -331,14 +331,21 @@ exports.rescheduleAppointment = async (req, res, next) => {
     const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
     const dateOnlyStr = dateOnly.toISOString().split('T')[0];
 
-    // Check therapist availability for this slot
+    // Check therapist availability for this slot (reversed: record existence means blocked/unavailable)
     const availability = await TherapistAvailability.findOne({
       therapist: appointment.therapist._id,
       date: dateOnly,
       startTime,
       endTime
     });
-    if (!availability) {
+    
+    // Check repeating weekly schedule (unavailability)
+    const dayOfWeek = dateOnly.getUTCDay();
+    const isWeeklyBlocked = appointment.therapist.weeklyUnavailability && appointment.therapist.weeklyUnavailability.some(
+      w => w.dayOfWeek === dayOfWeek && w.startTime === startTime
+    );
+    
+    if (availability || isWeeklyBlocked) {
       return res.status(400).json({ success: false, error: 'Therapist is not available at the selected slot' });
     }
 

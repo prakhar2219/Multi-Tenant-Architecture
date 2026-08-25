@@ -16,17 +16,22 @@ const formatTime12Hour = (timeStr) => {
   return `${displayHours}:${displayMinutes} ${ampm}`;
 };
 
-// Helper to calculate slots availability using TherapistAvailability
+// Helper to calculate slots availability using TherapistAvailability (reversed: TherapistAvailability contains blocked slots)
 const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
   const cleanDateStr = dateStr.split('T')[0];
   const startOfDay = new Date(`${cleanDateStr}T00:00:00.000Z`);
   const endOfDay = new Date(`${cleanDateStr}T23:59:59.999Z`);
 
-  // Get availability slots
-  const availabilities = await TherapistAvailability.find({
+  // Get unavailability slots (blocked slots)
+  const blockedSlots = await TherapistAvailability.find({
     therapist: therapistId,
     date: { $gte: startOfDay, $lte: endOfDay }
   });
+
+  // Get repeating weekly schedule (unavailability)
+  const therapistObj = await User.findById(therapistId).select('weeklyUnavailability');
+  const weeklyUnavailability = therapistObj ? (therapistObj.weeklyUnavailability || []) : [];
+  const dayOfWeek = startOfDay.getUTCDay(); // 0 = Sunday, 1 = Monday, etc.
 
   // Get booked/requested appointments
   const appointments = await Appointment.find({
@@ -35,9 +40,34 @@ const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
     date: { $gte: startOfDay, $lte: endOfDay }
   });
 
-  return availabilities.map(avail => {
-    const [startH, startM] = avail.startTime.split(':').map(Number);
-    const [endH, endM] = avail.endTime.split(':').map(Number);
+  const allTimeSlots = [
+    { startTime: '08:00', endTime: '08:30' },
+    { startTime: '08:30', endTime: '09:00' },
+    { startTime: '09:00', endTime: '09:30' },
+    { startTime: '09:30', endTime: '10:00' },
+    { startTime: '10:00', endTime: '10:30' },
+    { startTime: '10:30', endTime: '11:00' },
+    { startTime: '11:00', endTime: '11:30' },
+    { startTime: '11:30', endTime: '12:00' },
+    { startTime: '12:00', endTime: '12:30' },
+    { startTime: '12:30', endTime: '13:00' },
+    { startTime: '13:00', endTime: '13:30' },
+    { startTime: '13:30', endTime: '14:00' },
+    { startTime: '14:00', endTime: '14:30' },
+    { startTime: '14:30', endTime: '15:00' },
+    { startTime: '15:00', endTime: '15:30' },
+    { startTime: '15:30', endTime: '16:00' },
+    { startTime: '16:00', endTime: '16:30' },
+    { startTime: '16:30', endTime: '17:00' },
+    { startTime: '17:00', endTime: '17:30' },
+    { startTime: '17:30', endTime: '18:00' },
+    { startTime: '18:00', endTime: '18:30' },
+    { startTime: '18:30', endTime: '19:00' }
+  ];
+
+  return allTimeSlots.map(slot => {
+    const [startH, startM] = slot.startTime.split(':').map(Number);
+    const [endH, endM] = slot.endTime.split(':').map(Number);
 
     const slotStart = new Date(`${cleanDateStr}T00:00:00.000Z`);
     slotStart.setUTCHours(startH, startM, 0, 0);
@@ -53,11 +83,14 @@ const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
       return slotStart < apptEnd && apptStart < slotEnd;
     });
 
+    const isSpecificBlocked = blockedSlots.some(blocked => blocked.startTime === slot.startTime);
+    const isWeeklyBlocked = weeklyUnavailability.some(w => w.dayOfWeek === dayOfWeek && w.startTime === slot.startTime);
+
     return {
-      time: `${avail.startTime} - ${avail.endTime}`,
+      time: `${slot.startTime} - ${slot.endTime}`,
       start: slotStart,
       end: slotEnd,
-      available: !isBooked && !isPast
+      available: !isBooked && !isPast && !isSpecificBlocked && !isWeeklyBlocked
     };
   });
 };
@@ -141,14 +174,21 @@ exports.createAppointmentRequest = async (req, res, next) => {
     const dateOnly = new Date(Date.UTC(apptDate.getUTCFullYear(), apptDate.getUTCMonth(), apptDate.getUTCDate()));
     const dateOnlyStr = dateOnly.toISOString().split('T')[0];
 
-    // Check therapist availability for this slot
+    // Check therapist availability for this slot (reversed: record existence means blocked/unavailable)
     const availability = await TherapistAvailability.findOne({
       therapist: therapistId,
       date: dateOnly,
       startTime,
       endTime
     });
-    if (!availability) {
+    
+    // Check repeating weekly schedule (unavailability)
+    const dayOfWeek = dateOnly.getUTCDay();
+    const isWeeklyBlocked = therapist.weeklyUnavailability && therapist.weeklyUnavailability.some(
+      w => w.dayOfWeek === dayOfWeek && w.startTime === startTime
+    );
+    
+    if (availability || isWeeklyBlocked) {
       return res.status(400).json({ success: false, error: 'Therapist is not available at the selected slot' });
     }
 

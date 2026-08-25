@@ -164,6 +164,18 @@ const patientSchema = new mongoose.Schema({
     plannedSessions: { type: Number, default: 0 },
     status: { type: String, enum: ['Active', 'Completed', 'None'], default: 'None' }
   },
+  treatmentPlanHistory: [{
+    condition: { type: String, default: '' },
+    goals: { type: String, default: '' },
+    approach: { type: String, default: '' },
+    frequency: { type: String, default: '' },
+    duration: { type: String, default: '' },
+    plannedSessions: { type: Number, default: 0 },
+    completedSessions: { type: Number, default: 0 },
+    status: { type: String, default: 'Completed' },
+    startDate: { type: Date },
+    endDate: { type: Date, default: Date.now }
+  }],
   status: {
     type: String,
     enum: ['Active', 'Inactive', 'Completed'],

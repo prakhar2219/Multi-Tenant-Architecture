@@ -9,7 +9,7 @@ connectDB();
 let server;
 if (!process.env.VERCEL) {
   const PORT = config.port;
-  server = app.listen(PORT, () => {
+  server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running in ${config.env} mode on port ${PORT}`);
   });
 }

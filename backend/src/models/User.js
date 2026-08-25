@@ -36,6 +36,34 @@ const userSchema = new mongoose.Schema({
     ref: 'ClinicBranch'
   },
   phone: String,
+  domain: {
+    type: String,
+    default: ''
+  },
+  aboutMe: {
+    type: String,
+    default: ''
+  },
+  qualification: {
+    type: String,
+    default: ''
+  },
+  licenseNumber: {
+    type: String,
+    default: ''
+  },
+  experience: {
+    type: String,
+    default: ''
+  },
+  website: {
+    type: String,
+    default: ''
+  },
+  profilePic: {
+    type: String,
+    default: ''
+  },
   status: {
     type: String,
     enum: ['Active', 'Suspended'],
@@ -44,6 +72,23 @@ const userSchema = new mongoose.Schema({
   appointmentFee: {
     type: Number,
     default: 0
+  },
+  weeklyUnavailability: {
+    type: [{
+      dayOfWeek: {
+        type: Number,
+        required: true
+      },
+      startTime: {
+        type: String,
+        required: true
+      },
+      endTime: {
+        type: String,
+        required: true
+      }
+    }],
+    default: []
   },
   createdAt: {
     type: Date,

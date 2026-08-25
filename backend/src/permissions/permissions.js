@@ -57,6 +57,7 @@ const permissions = {
   THERAPIST: [
     'branch.read',
     'patient.read',
+    'patient.create',
     'patient.update',
     'appointment.read',
     'appointment.create',

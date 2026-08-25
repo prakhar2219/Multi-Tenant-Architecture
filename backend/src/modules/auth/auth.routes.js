@@ -4,6 +4,7 @@ const {
   loginStaff, 
   loginPatient, 
   getMe,
+  updateProfile,
   getSignupMetadata,
   sendOtp,
   verifyOtp,
@@ -19,6 +20,7 @@ router.post('/register-clinic', registerClinic);
 router.post('/login-staff', loginStaff);
 router.post('/login-patient', loginPatient);
 router.get('/me', protect, getMe);
+router.put('/profile', protect, updateProfile);
 
 // Patient Signup & verification endpoints
 router.get('/signup-metadata', getSignupMetadata);

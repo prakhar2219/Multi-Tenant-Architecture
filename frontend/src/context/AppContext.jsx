@@ -266,6 +266,18 @@ export const AppProvider = ({ children }) => {
   const [newPatientMedicalHistory, setNewPatientMedicalHistory] = useState('');
   const [newPatientInjuryNotes, setNewPatientInjuryNotes] = useState('');
 
+  const [newPatientDob, setNewPatientDob] = useState('');
+  const [newPatientGender, setNewPatientGender] = useState('');
+  const [newPatientAddress, setNewPatientAddress] = useState('');
+  const [newPatientCity, setNewPatientCity] = useState('');
+  const [newPatientStateVal, setNewPatientStateVal] = useState('');
+  const [newPatientPinCode, setNewPatientPinCode] = useState('');
+  const [newPatientCountry, setNewPatientCountry] = useState('United States');
+  const [newPatientEmergencyName, setNewPatientEmergencyName] = useState('');
+  const [newPatientEmergencyPhone, setNewPatientEmergencyPhone] = useState('');
+  const [newPatientEmergencyRelationship, setNewPatientEmergencyRelationship] = useState('');
+  const [newPatientStatus, setNewPatientStatus] = useState('Active');
+
   const [newApptPatient, setNewApptPatient] = useState('');
   const [newApptTherapist, setNewApptTherapist] = useState('');
   const [newApptBranch, setNewApptBranch] = useState('');
@@ -506,6 +518,24 @@ export const AppProvider = ({ children }) => {
     setUser(null);
     setCurrentView('dashboard');
     setSelectedPatient(null);
+  };
+
+  const handleUpdateProfile = async (profileData) => {
+    try {
+      const data = await apiFetch('/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify(profileData)
+      });
+      setUser(prev => ({
+        ...prev,
+        ...data.user
+      }));
+      showToast('Profile updated successfully!');
+      return { success: true };
+    } catch (err) {
+      showToast(err.message || 'Failed to update profile');
+      return { success: false, error: err.message };
+    }
   };
 
   // Role data loaders
@@ -1605,23 +1635,41 @@ export const AppProvider = ({ children }) => {
   };
 
   const handleCreatePatient = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     try {
+      const bodyPayload = {
+        name: newPatientName,
+        email: newPatientEmail || `patient-${Date.now()}@carestack.com`,
+        password: newPatientPassword || 'Welcome123',
+        phone: newPatientPhone,
+        primaryBranch: newPatientBranch || (user.branch?._id || user.branch?.id || user.branch),
+        assignedTherapist: newPatientTherapist || user._id,
+        injuryNotes: newPatientInjuryNotes,
+        dob: newPatientDob,
+        gender: newPatientGender,
+        address: newPatientAddress,
+        city: newPatientCity,
+        stateVal: newPatientStateVal,
+        pinCode: newPatientPinCode,
+        country: newPatientCountry,
+        status: newPatientStatus,
+        emergencyContact: {
+          name: newPatientEmergencyName,
+          phone: newPatientEmergencyPhone,
+          relationship: newPatientEmergencyRelationship
+        },
+        medicalHistory: newPatientMedicalHistory ? [{ condition: newPatientMedicalHistory, notes: 'Recorded on onboarding', dateOfOnset: new Date() }] : []
+      };
+
       const data = await apiFetch('/patients', {
         method: 'POST',
-        body: JSON.stringify({
-          name: newPatientName,
-          email: newPatientEmail,
-          password: newPatientPassword,
-          phone: newPatientPhone,
-          primaryBranch: newPatientBranch,
-          assignedTherapist: newPatientTherapist,
-          injuryNotes: newPatientInjuryNotes,
-          medicalHistory: newPatientMedicalHistory ? [{ condition: newPatientMedicalHistory, notes: 'Recorded on onboarding', dateOfOnset: new Date() }] : []
-        })
+        body: JSON.stringify(bodyPayload)
       });
       setPatients([...patients, data.data]);
       showToast('Patient record created!');
+      setCurrentView('patients');
+      
+      // Reset all states
       setNewPatientName('');
       setNewPatientEmail('');
       setNewPatientPassword('');
@@ -1630,6 +1678,17 @@ export const AppProvider = ({ children }) => {
       setNewPatientTherapist('');
       setNewPatientInjuryNotes('');
       setNewPatientMedicalHistory('');
+      setNewPatientDob('');
+      setNewPatientGender('');
+      setNewPatientAddress('');
+      setNewPatientCity('');
+      setNewPatientStateVal('');
+      setNewPatientPinCode('');
+      setNewPatientCountry('United States');
+      setNewPatientEmergencyName('');
+      setNewPatientEmergencyPhone('');
+      setNewPatientEmergencyRelationship('');
+      setNewPatientStatus('Active');
     } catch (err) {
       showToast(err.message);
     }
@@ -2461,6 +2520,17 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       newPatientTherapist, setNewPatientTherapist,
       newPatientMedicalHistory, setNewPatientMedicalHistory,
       newPatientInjuryNotes, setNewPatientInjuryNotes,
+      newPatientDob, setNewPatientDob,
+      newPatientGender, setNewPatientGender,
+      newPatientAddress, setNewPatientAddress,
+      newPatientCity, setNewPatientCity,
+      newPatientStateVal, setNewPatientStateVal,
+      newPatientPinCode, setNewPatientPinCode,
+      newPatientCountry, setNewPatientCountry,
+      newPatientEmergencyName, setNewPatientEmergencyName,
+      newPatientEmergencyPhone, setNewPatientEmergencyPhone,
+      newPatientEmergencyRelationship, setNewPatientEmergencyRelationship,
+      newPatientStatus, setNewPatientStatus,
       newApptPatient, setNewApptPatient,
       newApptTherapist, setNewApptTherapist,
       newApptBranch, setNewApptBranch,
@@ -2490,6 +2560,7 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       handleLogin,
       handleRegisterClinic,
       handleLogout,
+      handleUpdateProfile,
       handleSaCreateClinic,
       handleSaToggleClinicStatus,
       handleSaUpgradeSubscription,

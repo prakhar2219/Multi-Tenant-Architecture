@@ -10,9 +10,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { styles } from '../../../theme/styles';
 import { Colors } from '../../../theme/colors';
 
-// Static past treatment plans mockup data as requested in Section 3
-const PAST_PLANS = [];
-
 export default function TreatmentPlans({
   user,
   visits = [],
@@ -22,6 +19,9 @@ export default function TreatmentPlans({
   setShowTreatmentCallout
 }) {
   const [selectedPlan, setSelectedPlan] = useState(null);
+  
+  // Load past treatment plans dynamically from the patient's database history
+  const PAST_PLANS = user?.treatmentPlanHistory || [];
 
   // Parse active plan from user state
   const activePlanTitle = user?.treatmentPlan?.condition || 'General Rehabilitation';

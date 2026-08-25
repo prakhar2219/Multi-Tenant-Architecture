@@ -8,6 +8,7 @@
   --bg-dark-base: #F8FAFC;         /* Light slate grey background */
   --bg-dark-surface: #FFFFFF;      /* Clean White */
   --bg-dark-card: #FFFFFF;         /* Card background */
+  --bg-card: #FFFFFF;              /* Standard Card background */
   
   --primary: #0D9488;              /* Premium Teal-600 */
   --primary-hover: #0F766E;        /* Teal-700 */
