@@ -10,6 +10,7 @@ export const AppProvider = ({ children }) => {
   const [authError, setAuthError] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
   
   // Registration state for new clinic onboarding
   const [isRegisteringClinic, setIsRegisteringClinic] = useState(false);
@@ -475,18 +476,30 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const handleLogin = async (e, customEmail, customPassword) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const emailToUse = customEmail || loginEmail;
+    const passwordToUse = customPassword || loginPassword;
+    setAuthLoading(true);
+    setAuthError('');
     try {
       const data = await apiFetch('/auth/login-staff', {
         method: 'POST',
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        body: JSON.stringify({ email: emailToUse, password: passwordToUse }),
       });
       setToken(data.token);
       showToast('Logged in successfully!');
     } catch (err) {
       setAuthError(err.message);
+    } finally {
+      setAuthLoading(false);
     }
+  };
+
+  const handleDemoLogin = async (roleEmail, rolePassword) => {
+    setLoginEmail(roleEmail);
+    setLoginPassword(rolePassword);
+    await handleLogin(null, roleEmail, rolePassword);
   };
 
   const handleRegisterClinic = async (e) => {
@@ -2558,6 +2571,8 @@ Next Visit Window: ${activeNextVisit || 'N/A'}
       apiFetch,
       fetchUser,
       handleLogin,
+      handleDemoLogin,
+      authLoading,
       handleRegisterClinic,
       handleLogout,
       handleUpdateProfile,

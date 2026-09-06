@@ -616,6 +616,26 @@ export default function AppOrchestrator() {
     }
   };
 
+  const handleDemoLogin = async (demoCode = 'APEX01', demoEmail = 'prakhar@apex.com', demoPassword = 'prakhar123') => {
+    setClinicCode(demoCode);
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setLoading(true);
+    try {
+      const data = await wrapApiFetch('/auth/login-patient', {
+        method: 'POST',
+        body: JSON.stringify({ clinicCode: demoCode, email: demoEmail, password: demoPassword }),
+      });
+      await cacheToken(data.token);
+      setTokenState(data.token);
+      setUser(initializeEmergencyContacts(data.user));
+    } catch (err) {
+      Alert.alert('Demo Login Failed', err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const performLogout = async () => {
     await clearCachedToken();
     setTokenState('');
@@ -1307,6 +1327,7 @@ export default function AppOrchestrator() {
         setShowPassword={setShowPassword}
         loading={loading}
         onLogin={handleLogin}
+        onDemoLogin={handleDemoLogin}
         onSignUpPress={() => setAuthScreen('signup')}
         onForgotPasswordPress={() => setAuthScreen('forgot_password')}
       />
