@@ -29,9 +29,18 @@ const appointmentSchema = new mongoose.Schema({
     type: Number, // in minutes
     default: 30
   },
+  service: {
+    type: String,
+    default: 'General Consultation'
+  },
+  paymentMethod: {
+    type: String,
+    enum: ['online', 'cash', 'card', 'none', 'Online', 'Cash'],
+    default: 'none'
+  },
   status: {
     type: String,
-    enum: ['REQUESTED', 'CONFIRMED', 'REJECTED', 'RESCHEDULED', 'Scheduled', 'Checked In', 'In Session', 'Completed', 'Cancelled', 'Missed'],
+    enum: ['REQUESTED', 'CONFIRMED', 'Confirmed', 'REJECTED', 'RESCHEDULED', 'Scheduled', 'Checked In', 'In Session', 'Completed', 'Cancelled', 'Missed', 'Paid'],
     default: 'Scheduled'
   },
   startTime: String,
@@ -62,7 +71,7 @@ const appointmentSchema = new mongoose.Schema({
   },
   paymentStatus: {
     type: String,
-    enum: ['Unpaid', 'Paid'],
+    enum: ['Unpaid', 'Paid', 'Refunded', 'Pending'],
     default: 'Unpaid'
   },
   checkInApprovedWithoutPayment: {

@@ -17,6 +17,7 @@ const sessionRoutes = require('./modules/sessions/session.routes');
 const superadminRoutes = require('./modules/superadmin/superadmin.routes');
 const availabilityRoutes = require('./modules/availability/availability.routes');
 const therapistAppointmentRoutes = require('./modules/appointments/therapistAppointment.routes');
+const followUpRoutes = require('./modules/followups/followup.routes');
 
 // Initialize app
 const app = express();
@@ -53,6 +54,7 @@ app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/superadmin', superadminRoutes);
 app.use('/api/v1/therapist/availability', availabilityRoutes);
 app.use('/api/v1/therapist/appointments', therapistAppointmentRoutes);
+app.use('/api/v1/followups', followUpRoutes);
 
 // Test endpoint
 app.get('/', (req, res) => {

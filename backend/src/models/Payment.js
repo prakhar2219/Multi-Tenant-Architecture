@@ -28,6 +28,42 @@ const paymentSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   },
+  branch: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ClinicBranch'
+  },
+  appointment: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Appointment'
+  },
+  paymentId: {
+    type: String,
+    default: ''
+  },
+  method: {
+    type: String,
+    enum: ['Online', 'Cash', 'online', 'cash', 'card', 'upi'],
+    default: 'Cash'
+  },
+  transactionId: {
+    type: String,
+    default: ''
+  },
+  recordedBy: {
+    type: String,
+    default: 'Receptionist'
+  },
+  refundReason: {
+    type: String,
+    default: ''
+  },
+  refundAmount: {
+    type: Number,
+    default: 0
+  },
+  refundedAt: {
+    type: Date
+  },
   description: String,
   createdAt: {
     type: Date,

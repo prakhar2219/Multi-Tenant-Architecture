@@ -11,13 +11,40 @@ exports.getPayments = async (req, res, next) => {
     if (req.query.patient) {
       filter.patient = req.query.patient;
     }
-    if (req.query.status) {
+    if (req.query.status && req.query.status !== 'All') {
       filter.status = req.query.status;
     }
+    if (req.query.method && req.query.method !== 'All') {
+      filter.method = new RegExp(`^${req.query.method}$`, 'i');
+    }
+    if (req.query.startDate && req.query.endDate) {
+      filter.date = {
+        $gte: new Date(req.query.startDate),
+        $lte: new Date(req.query.endDate)
+      };
+    }
 
-    const payments = await Payment.find(filter)
-      .populate('patient', 'name email phone')
+    let payments = await Payment.find(filter)
+      .populate('patient', 'name email phone profilePic')
+      .populate({
+        path: 'appointment',
+        populate: { path: 'therapist', select: 'name specialization designation domain profilePic' }
+      })
       .sort({ date: -1 });
+
+    // Client/query search filter
+    if (req.query.search) {
+      const q = req.query.search.toLowerCase();
+      payments = payments.filter(p => {
+        const pName = p.patient?.name?.toLowerCase() || '';
+        const pPhone = p.patient?.phone?.toLowerCase() || '';
+        const inv = p.invoiceNumber?.toLowerCase() || '';
+        const payId = p.paymentId?.toLowerCase() || '';
+        const txn = p.transactionId?.toLowerCase() || '';
+        const tName = p.appointment?.therapist?.name?.toLowerCase() || '';
+        return pName.includes(q) || pPhone.includes(q) || inv.includes(q) || payId.includes(q) || txn.includes(q) || tName.includes(q);
+      });
+    }
 
     res.status(200).json({ success: true, count: payments.length, data: payments });
   } catch (err) {
@@ -112,13 +139,15 @@ exports.updatePaymentStatus = async (req, res, next) => {
 // @access  Private (Staff only)
 exports.payCash = async (req, res, next) => {
   const Appointment = require('../../models/Appointment');
-  const { appointmentId } = req.body;
+  const { appointmentId, amount } = req.body;
 
   try {
     const appointment = await Appointment.findOne({ _id: appointmentId, clinic: req.user.clinic }).populate('therapist');
     if (!appointment) {
       return res.status(404).json({ success: false, error: 'Appointment not found in your clinic' });
     }
+
+    const paymentAmount = (amount !== undefined && amount !== null && amount !== '') ? Number(amount) : (appointment.appointmentFee || 0);
 
     // 1. Generate sequential/random invoice number
     const timestamp = Date.now().toString().slice(-6);
@@ -127,20 +156,32 @@ exports.payCash = async (req, res, next) => {
 
     // 2. Resolve branch associated with payment
     const resolvedBranchId = req.user.branch || appointment.branch;
+    const paymentMethod = (req.body.method || 'cash').toLowerCase();
 
     // 3. Create the Payment record
+    const dateCode = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const paymentId = `PAY-${dateCode}-${random}`;
+
     const payment = await Payment.create({
       clinic: req.user.clinic,
       branch: resolvedBranchId,
       patient: appointment.patient,
-      amount: appointment.appointmentFee,
+      appointment: appointment._id,
+      amount: paymentAmount,
       status: 'Paid',
+      method: 'Cash',
+      paymentId,
       invoiceNumber,
+      recordedBy: req.user.name || 'Receptionist',
       description: `Cash Payment for Appointment on ${new Date(appointment.date).toLocaleDateString()}`
     });
 
     // 4. Mark appointment as Paid
     appointment.paymentStatus = 'Paid';
+    appointment.paymentMethod = 'cash';
+    if (paymentAmount > 0) {
+      appointment.appointmentFee = paymentAmount;
+    }
     await appointment.save();
 
     // Create Notification for the Patient
@@ -155,7 +196,54 @@ exports.payCash = async (req, res, next) => {
       status: 'Unread'
     });
 
-    res.status(200).json({ success: true, data: payment, appointment });
+    const populatedPayment = await Payment.findById(payment._id)
+      .populate('patient', 'name email phone profilePic')
+      .populate({
+        path: 'appointment',
+        populate: { path: 'therapist', select: 'name specialization designation domain profilePic' }
+      });
+
+    res.status(200).json({ success: true, data: populatedPayment, appointment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Process a refund for a payment
+// @route   POST /api/v1/payments/:id/refund
+// @access  Private (Staff only)
+exports.refundPayment = async (req, res, next) => {
+  const { reason, refundAmount } = req.body;
+
+  try {
+    const filter = scopeService.getBillingFilter(req.user, { _id: req.params.id });
+    const payment = await Payment.findOne(filter);
+    if (!payment) {
+      return res.status(404).json({ success: false, error: 'Payment record not found or out of scope' });
+    }
+
+    payment.status = 'Refunded';
+    payment.refundReason = reason || 'Patient Request';
+    payment.refundAmount = refundAmount ? Number(refundAmount) : payment.amount;
+    payment.refundedAt = new Date();
+    await payment.save();
+
+    // If linked to appointment, update appointment status or notes
+    if (payment.appointment) {
+      const Appointment = require('../../models/Appointment');
+      await Appointment.findByIdAndUpdate(payment.appointment, {
+        paymentStatus: 'Refunded'
+      });
+    }
+
+    const populated = await Payment.findById(payment._id)
+      .populate('patient', 'name email phone profilePic')
+      .populate({
+        path: 'appointment',
+        populate: { path: 'therapist', select: 'name specialization designation domain profilePic' }
+      });
+
+    res.status(200).json({ success: true, data: populated });
   } catch (err) {
     next(err);
   }

@@ -69,6 +69,27 @@ const userSchema = new mongoose.Schema({
     enum: ['Active', 'Suspended'],
     default: 'Active'
   },
+  designation: {
+    type: String,
+    default: 'Physiotherapist'
+  },
+  specialization: {
+    type: String,
+    default: 'Orthopedic'
+  },
+  workingHours: {
+    type: String,
+    default: '9:00 AM – 5:00 PM'
+  },
+  workingDays: {
+    type: String,
+    default: 'Mon – Sat'
+  },
+  therapistStatus: {
+    type: String,
+    enum: ['Active', 'On Leave', 'Inactive'],
+    default: 'Active'
+  },
   appointmentFee: {
     type: Number,
     default: 0

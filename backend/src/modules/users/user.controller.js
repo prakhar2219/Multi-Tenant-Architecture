@@ -252,7 +252,30 @@ exports.deleteStaff = async (req, res, next) => {
 exports.getTherapists = async (req, res, next) => {
   try {
     const filter = scopeService.getStaffFilter(req.user, { role: 'THERAPIST' });
-    const therapists = await User.find(filter).populate('branch');
+
+    if (req.query.status && req.query.status !== 'All') {
+      filter.therapistStatus = req.query.status;
+    }
+    if (req.query.specialization && req.query.specialization !== 'All') {
+      filter.$or = [
+        { specialization: new RegExp(req.query.specialization, 'i') },
+        { domain: new RegExp(req.query.specialization, 'i') }
+      ];
+    }
+
+    let therapists = await User.find(filter).populate('branch');
+
+    if (req.query.search) {
+      const q = req.query.search.toLowerCase();
+      therapists = therapists.filter(t => {
+        const name = t.name?.toLowerCase() || '';
+        const spec = t.specialization?.toLowerCase() || '';
+        const desig = t.designation?.toLowerCase() || '';
+        const domain = t.domain?.toLowerCase() || '';
+        return name.includes(q) || spec.includes(q) || desig.includes(q) || domain.includes(q);
+      });
+    }
+
     res.status(200).json({ success: true, count: therapists.length, data: therapists });
   } catch (err) {
     next(err);

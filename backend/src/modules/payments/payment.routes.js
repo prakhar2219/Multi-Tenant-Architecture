@@ -5,6 +5,7 @@ const {
   createPayment,
   updatePaymentStatus,
   payCash,
+  refundPayment,
   createStripeCheckoutSession,
   verifyStripePayment
 } = require('./payment.controller');
@@ -21,6 +22,9 @@ router.route('/my-payments')
 
 router.route('/cash')
   .post(authorize('billing.update'), enforceTenant, payCash);
+
+router.route('/:id/refund')
+  .post(authorize('billing.update'), enforceTenant, refundPayment);
 
 router.route('/stripe/checkout')
   .post(authorize('billing.pay'), enforceTenant, createStripeCheckoutSession);

@@ -2,7 +2,7 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const config = require('./config/env');
 
-// Connect to Database
+// Connect to MongoDB Database (Atlas / Local)
 connectDB();
 
 // Start server
