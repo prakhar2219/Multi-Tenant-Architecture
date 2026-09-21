@@ -192,3 +192,176 @@ exports.saveWeeklySchedule = async (req, res, next) => {
     next(err);
   }
 };
+
+// @desc    Check real-time slot availability for Branch, Therapist, Service, and Date
+// @route   GET /api/v1/availability
+// @access  Private (Staff & Patients)
+exports.checkSlotAvailability = async (req, res, next) => {
+  try {
+    const { branchId, therapistId, serviceId, date, duration = 60 } = req.query;
+
+    if (!branchId || !date) {
+      return res.status(400).json({ success: false, error: 'branchId and date are required' });
+    }
+
+    const ClinicBranch = require('../../models/Branch');
+    const Holiday = require('../../models/Holiday');
+    const User = require('../../models/User');
+    const LeaveRequest = require('../../models/LeaveRequest');
+    const Appointment = require('../../models/Appointment');
+    const Service = require('../../models/Service');
+
+    const branch = await ClinicBranch.findById(branchId);
+    if (!branch) {
+      return res.status(404).json({ success: false, error: 'Branch not found' });
+    }
+
+    const targetDate = new Date(date);
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const dayName = dayNames[targetDate.getUTCDay()];
+
+    // 1. Check Branch Operating Hours
+    let branchOpen = true;
+    let openingTimeStr = '09:00 AM';
+    let closingTimeStr = '06:00 PM';
+
+    if (Array.isArray(branch.operatingHoursSchedule) && branch.operatingHoursSchedule.length > 0) {
+      const schedule = branch.operatingHoursSchedule.find(s => s.day === dayName);
+      if (schedule) {
+        branchOpen = schedule.isOpen;
+        openingTimeStr = schedule.openingTime || '09:00 AM';
+        closingTimeStr = schedule.closingTime || '06:00 PM';
+      }
+    } else if (dayName === 'Sunday') {
+      branchOpen = false;
+    }
+
+    if (!branchOpen) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          isOpen: false,
+          isHoliday: false,
+          reason: `Branch is closed on ${dayName}s`,
+          slots: []
+        }
+      });
+    }
+
+    // 2. Check Branch Holiday
+    const startOfDay = new Date(targetDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(targetDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const holiday = await Holiday.findOne({
+      branch: branchId,
+      date: { $gte: startOfDay, $lte: endOfDay }
+    });
+
+    if (holiday) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          isOpen: false,
+          isHoliday: true,
+          holidayName: holiday.name,
+          reason: `Branch is closed for holiday: ${holiday.name}`,
+          slots: []
+        }
+      });
+    }
+
+    // 3. Check Therapist Working Hours & Leaves
+    let therapistLeaves = [];
+    let isTherapistOnLeave = false;
+    let therapistObj = null;
+
+    if (therapistId) {
+      therapistObj = await User.findById(therapistId);
+      if (therapistObj) {
+        if (therapistObj.therapistStatus === 'Inactive' || therapistObj.status === 'Suspended') {
+          return res.status(200).json({
+            success: true,
+            data: {
+              isOpen: false,
+              isHoliday: false,
+              reason: 'Therapist is currently inactive',
+              slots: []
+            }
+          });
+        }
+
+        const approvedLeave = await LeaveRequest.findOne({
+          branch: branchId,
+          staff: therapistId,
+          status: 'Approved',
+          fromDate: { $lte: endOfDay },
+          toDate: { $gte: startOfDay }
+        });
+
+        if (approvedLeave || therapistObj.therapistStatus === 'On Leave') {
+          isTherapistOnLeave = true;
+        }
+      }
+    }
+
+    if (isTherapistOnLeave) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          isOpen: false,
+          isHoliday: false,
+          isTherapistOnLeave: true,
+          reason: 'Therapist is on approved leave for this date',
+          slots: []
+        }
+      });
+    }
+
+    // 4. Existing Appointments on this date
+    const appointmentFilter = {
+      branch: branchId,
+      date: { $gte: startOfDay, $lte: endOfDay },
+      status: { $nin: ['Cancelled', 'CANCELLED'] }
+    };
+    if (therapistId) {
+      appointmentFilter.therapist = therapistId;
+    }
+
+    const existingAppointments = await Appointment.find(appointmentFilter);
+    const bookedTimeSlots = new Set(existingAppointments.map(a => a.startTime));
+
+    // 5. Generate Time Slots Grid
+    const standardSlots = [
+      '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM',
+      '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM'
+    ];
+
+    const slots = standardSlots.map(time => {
+      const isBooked = bookedTimeSlots.has(time);
+      return {
+        time,
+        available: !isBooked,
+        reason: isBooked ? 'Booked' : 'Available'
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        isOpen: true,
+        isHoliday: false,
+        branch: branch.name,
+        date: date,
+        day: dayName,
+        openingTime: openingTimeStr,
+        closingTime: closingTimeStr,
+        slots
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+

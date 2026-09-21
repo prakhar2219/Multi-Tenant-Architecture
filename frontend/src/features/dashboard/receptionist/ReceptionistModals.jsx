@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useAppContext } from '../../../context/AppContext';
 import { formatTime12h, formatDateLabel } from './receptionistHelpers';
 
 // 1. PAYMENT MODAL (Matching Point 8: Cash & Online, Amount, Record Payment)
@@ -328,18 +329,91 @@ export function BookAppointmentModal({
   branches = [],
   onConfirm
 }) {
+  const { apiFetch } = useAppContext();
+  const [activeServices, setActiveServices] = useState([]);
   const [patientId, setPatientId] = useState('');
   const [therapistId, setTherapistId] = useState('');
-  const [service, setService] = useState('Physical Therapy Session');
+  const [service, setService] = useState('Physiotherapy Session');
+  const [duration, setDuration] = useState(60);
   const [date, setDate] = useState('2026-08-26');
   const [startTime, setStartTime] = useState('10:00 AM');
   const [fee, setFee] = useState(1000);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+  const [serviceTherapistMap, setServiceTherapistMap] = useState({});
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen && apiFetch) {
+      apiFetch('/services?status=Active')
+        .then(res => {
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            setActiveServices(res.data);
+            const firstS = res.data[0];
+            setService(firstS.name);
+            setFee(firstS.basePrice || 1000);
+            setDuration(firstS.duration || 60);
+
+            // Fetch therapist assignments for first service
+            apiFetch(`/services/${firstS._id}/therapists`).then(tRes => {
+              if (tRes?.success && tRes.data?.assigned) {
+                const map = {};
+                tRes.data.assigned.forEach(item => {
+                  if (item.therapist?._id) {
+                    map[item.therapist._id] = item.useDefaultFee ? firstS.basePrice : item.customFee;
+                  }
+                });
+                setServiceTherapistMap(map);
+              }
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen]);
 
   const therapists = staff.filter(s => s.role === 'THERAPIST');
+
+  const handleServiceChange = async (e) => {
+    const sName = e.target.value;
+    setService(sName);
+    const foundS = activeServices.find(s => s.name === sName);
+    if (foundS) {
+      setDuration(foundS.duration || 60);
+      try {
+        const tRes = await apiFetch(`/services/${foundS._id}/therapists`);
+        if (tRes?.success && tRes.data?.assigned) {
+          const map = {};
+          tRes.data.assigned.forEach(item => {
+            if (item.therapist?._id) {
+              map[item.therapist._id] = item.useDefaultFee ? foundS.basePrice : item.customFee;
+            }
+          });
+          setServiceTherapistMap(map);
+
+          if (therapistId && map[therapistId]) {
+            setFee(map[therapistId]);
+          } else {
+            setFee(foundS.basePrice || 1000);
+          }
+        } else {
+          setFee(foundS.basePrice || 1000);
+        }
+      } catch (err) {
+        setFee(foundS.basePrice || 1000);
+      }
+    }
+  };
+
+  const handleTherapistChange = (e) => {
+    const tId = e.target.value;
+    setTherapistId(tId);
+    if (serviceTherapistMap[tId] !== undefined) {
+      setFee(serviceTherapistMap[tId]);
+    } else {
+      const th = therapists.find(t => t._id === tId);
+      if (th?.appointmentFee) setFee(th.appointmentFee);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -353,6 +427,7 @@ export function BookAppointmentModal({
         patientId,
         therapistId,
         service,
+        duration: Number(duration || 60),
         date,
         startTime,
         fee: Number(fee),
@@ -365,6 +440,8 @@ export function BookAppointmentModal({
       setLoading(false);
     }
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="r-modal-backdrop" onClick={onClose}>
@@ -394,43 +471,65 @@ export function BookAppointmentModal({
               </select>
             </div>
 
-            {/* Therapist select */}
-            <div className="r-form-group">
-              <label className="r-form-label">Doctor / Therapist *</label>
-              <select
-                className="r-form-input"
-                value={therapistId}
-                onChange={(e) => {
-                  setTherapistId(e.target.value);
-                  const th = therapists.find(t => t._id === e.target.value);
-                  if (th?.appointmentFee) setFee(th.appointmentFee);
-                }}
-                required
-              >
-                <option value="">-- Choose Doctor --</option>
-                {therapists.map(t => (
-                  <option key={t._id} value={t._id}>
-                    {t.name} (Fee: ₹{t.appointmentFee || 1000})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Service & Fee row */}
+            {/* Service & Duration row */}
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
               <div className="r-form-group">
                 <label className="r-form-label">Service / Treatment *</label>
                 <select
                   className="r-form-input"
                   value={service}
-                  onChange={(e) => setService(e.target.value)}
+                  onChange={handleServiceChange}
                 >
-                  <option value="Initial Consultation">Initial Consultation</option>
-                  <option value="Physical Therapy Session">Physical Therapy Session</option>
-                  <option value="Spine Assessment">Spine Assessment</option>
-                  <option value="Post-Op Knee Rehab">Post-Op Knee Rehab</option>
-                  <option value="Sports Injury Follow-up">Sports Injury Follow-up</option>
-                  <option value="Pediatric Therapy">Pediatric Therapy</option>
+                  {activeServices.length > 0 ? (
+                    activeServices.map(s => (
+                      <option key={s._id} value={s.name}>
+                        {s.name} ({s.duration} min - ₹{s.basePrice})
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="Physiotherapy Session">Physiotherapy Session</option>
+                      <option value="Initial Consultation">Initial Consultation</option>
+                      <option value="Post-Surgical Rehab">Post-Surgical Rehab</option>
+                      <option value="Sports Injury Rehab">Sports Injury Rehab</option>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              <div className="r-form-group">
+                <label className="r-form-label">Duration (min)</label>
+                <input
+                  type="number"
+                  className="r-form-input"
+                  value={duration}
+                  readOnly
+                  style={{ background: '#F8FAFC' }}
+                />
+              </div>
+            </div>
+
+            {/* Therapist & Fee row */}
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
+              <div className="r-form-group">
+                <label className="r-form-label">Doctor / Therapist *</label>
+                <select
+                  className="r-form-input"
+                  value={therapistId}
+                  onChange={handleTherapistChange}
+                  required
+                >
+                  <option value="">-- Choose Doctor --</option>
+                  {therapists.map(t => {
+                    const therapistFee = serviceTherapistMap[t._id] !== undefined
+                      ? serviceTherapistMap[t._id]
+                      : (t.appointmentFee || 1000);
+                    return (
+                      <option key={t._id} value={t._id}>
+                        {t.name} (Fee: ₹{therapistFee})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

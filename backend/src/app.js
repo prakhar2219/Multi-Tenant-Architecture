@@ -18,6 +18,10 @@ const superadminRoutes = require('./modules/superadmin/superadmin.routes');
 const availabilityRoutes = require('./modules/availability/availability.routes');
 const therapistAppointmentRoutes = require('./modules/appointments/therapistAppointment.routes');
 const followUpRoutes = require('./modules/followups/followup.routes');
+const therapistRoutes = require('./modules/users/therapist.routes');
+const receptionistRoutes = require('./modules/users/receptionist.routes');
+const serviceRoutes = require('./modules/services/service.routes');
+const leaveRoutes = require('./modules/leaves/leave.routes');
 
 // Initialize app
 const app = express();
@@ -43,6 +47,8 @@ app.use('/uploads', express.static(uploadStaticDir));
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/clinics', clinicRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/therapists', therapistRoutes);
+app.use('/api/v1/receptionists', receptionistRoutes);
 app.use('/api/v1/patients', patientRoutes);
 app.use('/api/v1/appointments', appointmentRoutes);
 app.use('/api/v1/exercises', exerciseRoutes);
@@ -53,8 +59,11 @@ app.use('/api/v1/visits', visitRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/superadmin', superadminRoutes);
 app.use('/api/v1/therapist/availability', availabilityRoutes);
+app.use('/api/v1/availability', availabilityRoutes);
 app.use('/api/v1/therapist/appointments', therapistAppointmentRoutes);
 app.use('/api/v1/followups', followUpRoutes);
+app.use('/api/v1/services', serviceRoutes);
+app.use('/api/v1/leaves', leaveRoutes);
 
 // Test endpoint
 app.get('/', (req, res) => {

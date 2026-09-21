@@ -5,6 +5,8 @@ const ClinicBranch = require('../../models/Branch');
 const scopeService = require('../../services/scope.service');
 const TherapistAvailability = require('../../models/TherapistAvailability');
 const Notification = require('../../models/Notification');
+const LeaveRequest = require('../../models/LeaveRequest');
+const Holiday = require('../../models/Holiday');
 
 const formatTime12Hour = (timeStr) => {
   if (!timeStr) return '';
@@ -123,6 +125,59 @@ exports.createAppointment = async (req, res, next) => {
     const therapistObj = await User.findOne({ _id: therapist, clinic: req.user.clinic, role: 'THERAPIST' });
     if (!therapistObj) {
       return res.status(400).json({ success: false, error: 'Therapist not found in your clinic' });
+    }
+
+    if (therapistObj.therapistStatus === 'Inactive' || therapistObj.status === 'Suspended') {
+      return res.status(400).json({ success: false, error: 'Cannot book appointment: Therapist is currently inactive' });
+    }
+
+    // Check branch operating hours and holidays
+    const apptDate = new Date(date);
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const apptDayName = dayNames[apptDate.getUTCDay()];
+
+    if (Array.isArray(branchObj.operatingHoursSchedule) && branchObj.operatingHoursSchedule.length > 0) {
+      const daySchedule = branchObj.operatingHoursSchedule.find(s => s.day === apptDayName);
+      if (daySchedule && !daySchedule.isOpen) {
+        return res.status(400).json({ success: false, error: `Cannot book appointment: Branch is closed on ${apptDayName}s` });
+      }
+    }
+
+    const startOfApptDay = new Date(apptDate);
+    startOfApptDay.setHours(0, 0, 0, 0);
+    const endOfApptDay = new Date(apptDate);
+    endOfApptDay.setHours(23, 59, 59, 999);
+
+    const branchHoliday = await Holiday.findOne({
+      branch: resolvedBranchId,
+      date: { $gte: startOfApptDay, $lte: endOfApptDay }
+    });
+
+    if (branchHoliday) {
+      return res.status(400).json({ success: false, error: `Cannot book appointment: Branch is closed for holiday (${branchHoliday.name})` });
+    }
+
+    const approvedLeaveRecord = await LeaveRequest.findOne({
+      branch: resolvedBranchId,
+      staff: therapist,
+      status: 'Approved',
+      fromDate: { $lte: endOfApptDay },
+      toDate: { $gte: startOfApptDay },
+    });
+
+    const isTherapistOnLeave = (therapistObj.therapistStatus === 'On Leave') || !!approvedLeaveRecord || (
+      Array.isArray(therapistObj.leaves) && therapistObj.leaves.some(l => {
+        if (l.status !== 'Approved' && l.status !== 'On Leave') return false;
+        const lStart = new Date(l.startDate);
+        const lEnd = new Date(l.endDate);
+        lStart.setHours(0, 0, 0, 0);
+        lEnd.setHours(23, 59, 59, 999);
+        return apptDate >= lStart && apptDate <= lEnd;
+      })
+    );
+
+    if (isTherapistOnLeave) {
+      return res.status(400).json({ success: false, error: 'Cannot book appointment: Therapist is on approved leave for this date' });
     }
 
     const feeToUse = (appointmentFee !== undefined && appointmentFee !== null && appointmentFee !== '')

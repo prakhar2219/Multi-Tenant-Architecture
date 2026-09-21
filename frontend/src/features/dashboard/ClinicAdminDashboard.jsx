@@ -1,5 +1,17 @@
 import React from 'react';
 import { useAppContext } from '../../context/AppContext';
+import BranchAdminTherapistsView from './branchAdmin/BranchAdminTherapistsView';
+import BranchAdminReceptionistsView from './branchAdmin/BranchAdminReceptionistsView';
+import BranchAdminPatientsView from './branchAdmin/BranchAdminPatientsView';
+import BranchAdminAppointmentsHub from './branchAdmin/BranchAdminAppointmentsHub';
+import BranchAdminServicesView from './branchAdmin/BranchAdminServicesView';
+import BranchAdminPaymentsView from './branchAdmin/BranchAdminPaymentsView';
+import BranchAdminLeavesView from './branchAdmin/BranchAdminLeavesView';
+import BranchAdminSettingsHub from './branchAdmin/BranchAdminSettingsHub';
+import BranchAdminProfileView from './branchAdmin/BranchAdminProfileView';
+import BranchAdminOverviewView from './branchAdmin/BranchAdminOverviewView';
+import ClinicAdminBranchesHub from './clinicAdmin/branches/ClinicAdminBranchesHub';
+import ClinicAdminBranchAdminsHub from './clinicAdmin/branchAdmins/ClinicAdminBranchAdminsHub';
 
 export default function ClinicAdminDashboard() {
   const {
@@ -88,7 +100,7 @@ export default function ClinicAdminDashboard() {
     newBillPatient, setNewBillPatient,
     newBillAmount, setNewBillAmount,
     newBillDesc, setNewBillDesc,
-    branches, selectedBranchId,
+    branches, setBranches, selectedBranchId,
     staff, patients, appointments, payments,
     selectedPatient, setSelectedPatient,
     patientProgress, setPatientProgress,
@@ -144,12 +156,33 @@ export default function ClinicAdminDashboard() {
     handleApproveRequest,
     handleSimulateJobs,
     handleSaveTherapistFee,
+    handleUpdateProfile,
     formatTime12h
   } = useAppContext();
 
   return (
     <>
-          {currentView === 'ca-dashboard' && caKPIs && (
+      {(currentView === 'ba-profile' || (user?.role === 'BRANCH_ADMIN' && currentView === 'profile')) && (
+        <BranchAdminProfileView
+          user={user}
+          handleUpdateProfile={handleUpdateProfile}
+          setCurrentView={setCurrentView}
+          branches={branches}
+        />
+      )}
+      {(currentView === 'ca-dashboard' || currentView === 'dashboard' || currentView === 'overview') && user?.role === 'BRANCH_ADMIN' && (
+        <BranchAdminOverviewView
+          user={user}
+          caKPIs={caKPIs}
+          appointments={appointments}
+          patients={patients}
+          payments={payments}
+          staff={staff}
+          appointmentRequests={appointmentRequests}
+          setCurrentView={setCurrentView}
+        />
+      )}
+      {currentView === 'ca-dashboard' && user?.role !== 'BRANCH_ADMIN' && caKPIs && (
             <div>
               <div style={{ marginBottom: '30px' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>Clinic Control Center</h1>
@@ -385,103 +418,78 @@ export default function ClinicAdminDashboard() {
             </div>
           )}
 
-          {/* VIEW: CLINIC ADMIN - BRANCHES */}
-          {currentView === 'ca-branches' && (
-            <div>
-              <div style={{ marginBottom: '30px' }}>
-                <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>Location Settings</h1>
-                <p style={{ color: 'var(--text-secondary)' }}>Configure physical branches, addresses, office phone lines, and operating statuses.</p>
-              </div>
+          {/* VIEW: CLINIC ADMIN - BRANCH MANAGEMENT */}
+          {(currentView === 'ca-branches' || currentView === 'branches') && (
+            <ClinicAdminBranchesHub
+              branches={branches}
+              staff={staff}
+              appointments={appointments}
+              payments={payments}
+              apiFetch={apiFetch}
+              setBranches={setBranches}
+              user={user}
+            />
+          )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '30px' }}>
-                {/* branches table list */}
-                <div className="glass-panel" style={{ padding: '30px' }}>
-                  <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>📍 Registered Offices</h3>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                        <th style={{ padding: '12px' }}>Branch Name</th>
-                        <th style={{ padding: '12px' }}>Address</th>
-                        <th style={{ padding: '12px' }}>Status</th>
-                        <th style={{ padding: '12px', textAlign: 'right' }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {branches.map(b => (
-                        <tr key={b._id} style={{ borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: '0.9rem' }}>
-                          <td style={{ padding: '12px', fontWeight: '600' }}>{b.name}</td>
-                          <td style={{ padding: '12px' }}>{b.address}</td>
-                          <td style={{ padding: '12px' }}>
-                            <span style={{
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              fontSize: '0.75rem',
-                              fontWeight: '700',
-                              background: b.status === 'Active' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                              color: b.status === 'Active' ? 'var(--secondary)' : 'var(--accent)'
-                            }}>
-                              {b.status || 'Active'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '12px', textAlign: 'right' }}>
-                            <button
-                              className="btn btn-outline"
-                              style={{ padding: '4px 8px', fontSize: '0.75rem', borderColor: b.status === 'Active' ? 'var(--accent)' : 'var(--secondary)', color: b.status === 'Active' ? 'var(--accent)' : 'var(--secondary)' }}
-                              onClick={() => handleCaToggleBranchStatus(b._id, b.status || 'Active')}
-                            >
-                              {b.status === 'Active' ? 'Deactivate' : 'Activate'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+          {/* VIEW: CLINIC ADMIN - BRANCH ADMINS MANAGEMENT */}
+          {(currentView === 'ca-branch-admins' || currentView === 'branch-admins') && (
+            <ClinicAdminBranchAdminsHub
+              branches={branches}
+              user={user}
+            />
+          )}
 
-                {/* branch creation panel */}
-                <div className="glass-panel" style={{ padding: '30px' }}>
-                  <h3 style={{ marginBottom: '20px', fontSize: '1.2rem' }}>➕ Add Branch Office</h3>
-                  <form onSubmit={handleCaCreateBranch} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} id="add-branch-form">
-                    <div className="form-group">
-                      <label className="form-label">Branch Name</label>
-                      <input type="text" className="form-input" value={newBranchName} onChange={(e) => setNewBranchName(e.target.value)} placeholder="e.g. Apex North-End Branch" required />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Full Street Address</label>
-                      <input type="text" className="form-input" value={newBranchAddress} onChange={(e) => setNewBranchAddress(e.target.value)} placeholder="e.g. 500 Medical Parkway, Suite B" required />
-                    </div>
+          {/* VIEW: BRANCH ADMIN / CLINIC ADMIN - THERAPISTS MANAGEMENT */}
+          {(currentView === 'ba-staff-therapists' || currentView === 'ba-therapists' || currentView === 'ba-therapists-availability' || (user?.role !== 'BRANCH_ADMIN' && currentView === 'ba-therapists-leaves') || currentView === 'ca-therapists' || currentView === 'therapists') && (
+            <BranchAdminTherapistsView
+              initialSubView={currentView === 'ba-therapists-availability' ? 'availability' : currentView === 'ba-therapists-leaves' ? 'leave' : 'all'}
+            />
+          )}
 
-                    <div style={{ padding: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-light)', borderRadius: '8px', marginTop: '10px' }}>
-                      <h4 style={{ fontSize: '0.9rem', marginBottom: '12px' }}>Branch Administrator Details</h4>
-                      <div className="form-group">
-                        <label className="form-label">Admin Full Name</label>
-                        <input type="text" className="form-input" value={newBranchAdminName} onChange={e => setNewBranchAdminName(e.target.value)} placeholder="e.g. Robert Smith" required />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Admin Email</label>
-                        <input type="email" className="form-input" value={newBranchAdminEmail} onChange={e => setNewBranchAdminEmail(e.target.value)} placeholder="e.g. north.admin@apex.com" required />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Admin Password</label>
-                        <input type="password" className="form-input" value={newBranchAdminPassword} onChange={e => setNewBranchAdminPassword(e.target.value)} placeholder="••••••••" required />
-                      </div>
-                    </div>
+          {/* VIEW: BRANCH ADMIN - RECEPTIONISTS MANAGEMENT */}
+          {(currentView === 'ba-staff-receptionists' || currentView === 'ba-receptionists-schedule') && (
+            <BranchAdminReceptionistsView
+              initialSubView={currentView === 'ba-receptionists-schedule' ? 'schedule' : 'all'}
+            />
+          )}
 
-                    <button type="submit" className="btn btn-primary" style={{ marginTop: '10px' }} id="submit-branch-btn">
-                      Onboard Branch
-                    </button>
-                  </form>
-                </div>
-              </div>
-            </div>
+          {/* VIEW: BRANCH ADMIN - SERVICES MANAGEMENT */}
+          {(currentView === 'services' || currentView === 'ba-services' || currentView === 'ba-service-categories') && (
+            <BranchAdminServicesView />
+          )}
+
+          {/* VIEW: BRANCH ADMIN - PAYMENTS & INVOICING */}
+          {((user?.role === 'BRANCH_ADMIN' && currentView === 'ca-billing') || currentView === 'ba-payments' || currentView === 'ba-payments-pending' || currentView === 'ba-payments-refunds' || currentView === 'ba-payments-reports' || currentView === 'payments') && (
+            <BranchAdminPaymentsView
+              initialSubView={currentView === 'ba-payments-reports' ? 'reports' : 'list'}
+            />
+          )}
+
+          {/* VIEW: BRANCH ADMIN - LEAVE MANAGEMENT */}
+          {(currentView === 'ba-leaves' || currentView === 'ba-leaves-approvals' || currentView === 'ba-leaves-calendar' || currentView === 'ba-leaves-balance' || currentView === 'ba-leaves-settings' || currentView === 'leaves' || currentView === 'leave-management' || (user?.role === 'BRANCH_ADMIN' && currentView === 'ba-therapists-leaves')) && (
+            <BranchAdminLeavesView
+              initialSubView={
+                currentView === 'ba-leaves-calendar' ? 'calendar' :
+                currentView === 'ba-leaves-balance' ? 'balance' :
+                currentView === 'ba-leaves-settings' ? 'settings' :
+                'list'
+              }
+            />
+          )}
+
+          {/* VIEW: BRANCH ADMIN - BRANCH SETTINGS */}
+          {(currentView === 'ba-settings' || currentView === 'ba-settings-general' || currentView === 'ba-settings-hours' || currentView === 'ba-settings-holidays' || currentView === 'ba-settings-appointments' || currentView === 'ba-settings-payments' || currentView === 'ba-settings-notifications' || currentView === 'ba-settings-billing' || currentView === 'branch-settings') && (
+            <BranchAdminSettingsHub
+              initialTab={currentView}
+            />
           )}
 
           {/* VIEW: CLINIC ADMIN - STAFF ROSTER */}
-          {(currentView === 'ca-staff' || currentView === 'ba-staff-therapists' || currentView === 'ba-staff-receptionists') && (
+          {currentView === 'ca-staff' && (
             <div>
               <div style={{ marginBottom: '30px' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>
-                  {currentView === 'ba-staff-therapists' ? 'Therapists Directory' : currentView === 'ba-staff-receptionists' ? 'Receptionist Staff' : 'Roster Directory'}
+                  Roster Directory
                 </h1>
                 <p style={{ color: 'var(--text-secondary)' }}>Manage logins, passwords, assignments, and roles for all clinic employees.</p>
               </div>
@@ -710,8 +718,15 @@ export default function ClinicAdminDashboard() {
             </div>
           )}
 
+          {/* VIEW: BRANCH ADMIN - PATIENTS */}
+          {user?.role === 'BRANCH_ADMIN' && (currentView === 'ca-patients' || currentView === 'ba-patients' || currentView === 'ba-patients-register') && (
+            <BranchAdminPatientsView
+              initialView={currentView === 'ba-patients-register' ? 'add-patient' : 'list'}
+            />
+          )}
+
           {/* VIEW: CLINIC ADMIN - PATIENTS */}
-          {(currentView === 'ca-patients' || currentView === 'ba-patients-register') && (
+          {user?.role !== 'BRANCH_ADMIN' && (currentView === 'ca-patients' || currentView === 'ba-patients-register') && (
             <div>
               <div style={{ marginBottom: '30px' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>
@@ -993,8 +1008,17 @@ export default function ClinicAdminDashboard() {
             </div>
           )}
 
+          {/* VIEW: BRANCH ADMIN - APPOINTMENTS HUB */}
+          {user?.role === 'BRANCH_ADMIN' && (
+            ['ca-appointments', 'ba-appointments', 'ba-appointments-history', 'ba-appointments-schedule', 'ba-appointments-requests', 'ba-appointments-today', 'appointments', 'requests', 'schedule', 'today', 'day', 'week', 'month'].includes(currentView)
+          ) && (
+            <BranchAdminAppointmentsHub
+              initialView={currentView}
+            />
+          )}
+
           {/* VIEW: CLINIC ADMIN - CALENDAR SCHEDULE */}
-          {(currentView === 'ca-appointments' || currentView === 'ba-appointments-history') && (
+          {user?.role !== 'BRANCH_ADMIN' && (currentView === 'ca-appointments' || currentView === 'ba-appointments-history') && (
             <div>
               <div style={{ marginBottom: '30px' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>
@@ -1548,7 +1572,7 @@ export default function ClinicAdminDashboard() {
           )}
 
           {/* VIEW: CLINIC ADMIN - BILLING */}
-          {currentView === 'ca-billing' && (
+          {currentView === 'ca-billing' && user?.role !== 'BRANCH_ADMIN' && (
             <div>
               <div style={{ marginBottom: '30px' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>Patient Invoicing</h1>
@@ -1892,63 +1916,7 @@ export default function ClinicAdminDashboard() {
             </div>
           )}
 
-          {/* VIEW: CLINIC ADMIN - BRANCHES */}
-          {currentView === 'branches' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '30px' }}>
-              <div className="glass-panel" style={{ padding: '30px' }}>
-                <h3 style={{ marginBottom: '20px' }}>Clinic Operating Branches</h3>
-                <div className="table-container">
-                  <table className="custom-table">
-                    <thead>
-                      <tr>
-                        <th>Branch Name</th>
-                        <th>Address</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {branches.map(b => (
-                        <tr key={b._id}>
-                          <td style={{ fontWeight: '600' }}>{b.name}</td>
-                          <td>{b.address}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
 
-              <div className="glass-panel" style={{ padding: '30px' }}>
-                <h3 style={{ marginBottom: '20px' }}>Add Clinic Branch</h3>
-                <form onSubmit={handleCreateBranch}>
-                  <div className="form-group">
-                    <label className="form-label">Branch Name</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      value={newBranchName} 
-                      onChange={(e) => setNewBranchName(e.target.value)} 
-                      placeholder="Apex North Branch" 
-                      required 
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Address</label>
-                    <input 
-                      type="text" 
-                      className="form-input" 
-                      value={newBranchAddress} 
-                      onChange={(e) => setNewBranchAddress(e.target.value)} 
-                      placeholder="456 Hilltop Road, Suite 202" 
-                      required 
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                    Create Branch
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
 
           {/* VIEW: THERAPIST - PATIENT DIRECTORY */}
           {currentView === 'ba-branch-settings' && (

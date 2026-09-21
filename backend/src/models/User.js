@@ -94,6 +94,56 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  title: {
+    type: String,
+    default: 'Dr.'
+  },
+  gender: {
+    type: String,
+    enum: ['Male', 'Female', 'Other'],
+    default: 'Female'
+  },
+  sessionDuration: {
+    type: Number,
+    default: 60
+  },
+  joiningDate: {
+    type: Date,
+    default: Date.now
+  },
+  languages: {
+    type: [String],
+    default: ['English', 'Hindi']
+  },
+  servicesOffered: [{
+    name: { type: String, required: true },
+    duration: { type: Number, default: 60 },
+    fee: { type: Number, default: 1000 },
+    status: { type: String, enum: ['Active', 'Inactive'], default: 'Active' }
+  }],
+  weeklySchedule: [{
+    day: { type: String, required: true },
+    startTime: { type: String, default: '9:00 AM' },
+    endTime: { type: String, default: '5:00 PM' },
+    breakTime: { type: String, default: '1:00 PM – 2:00 PM' },
+    breakStart: { type: String, default: '1:00 PM' },
+    breakEnd: { type: String, default: '2:00 PM' },
+    isWorking: { type: Boolean, default: true }
+  }],
+  leaves: [{
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    reason: { type: String, default: 'Personal' },
+    leaveType: { type: String, default: 'Personal' },
+    status: { type: String, enum: ['Pending', 'Approved', 'On Leave', 'Rejected', 'Cancelled'], default: 'Approved' },
+    appliedAt: { type: Date, default: Date.now }
+  }],
+  activityLogs: [{
+    action: { type: String, required: true },
+    performedBy: { type: String, default: 'Branch Admin' },
+    details: { type: String, default: '' },
+    timestamp: { type: Date, default: Date.now }
+  }],
   weeklyUnavailability: {
     type: [{
       dayOfWeek: {

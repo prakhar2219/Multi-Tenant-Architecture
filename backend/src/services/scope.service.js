@@ -159,10 +159,42 @@ const getBranchFilter = (user, additionalFilters = {}) => {
   return { _id: null };
 };
 
+const getServiceFilter = (user, additionalFilters = {}) => {
+  if (!user) return { _id: null };
+
+  if (user.role === 'SUPER_ADMIN') {
+    return { ...additionalFilters };
+  }
+
+  if (user.role === 'CLINIC_ADMIN') {
+    return { clinic: user.clinic, ...additionalFilters };
+  }
+
+  if (user.role === 'BRANCH_ADMIN' || user.role === 'RECEPTIONIST' || user.role === 'THERAPIST') {
+    return {
+      clinic: user.clinic,
+      branch: user.branch,
+      ...additionalFilters
+    };
+  }
+
+  // Patients can query active services
+  if (user.role === 'PATIENT') {
+    return {
+      status: 'Active',
+      onlineBooking: true,
+      ...additionalFilters
+    };
+  }
+
+  return { clinic: user.clinic, ...additionalFilters };
+};
+
 module.exports = {
   getPatientFilter,
   getAppointmentFilter,
   getStaffFilter,
   getBillingFilter,
-  getBranchFilter
+  getBranchFilter,
+  getServiceFilter
 };

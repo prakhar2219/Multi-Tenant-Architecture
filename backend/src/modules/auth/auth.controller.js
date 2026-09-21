@@ -184,7 +184,7 @@ exports.loginStaff = async (req, res, next) => {
 
   try {
     // Check for user
-    const user = await User.findOne({ email }).select('+password').populate('clinic');
+    const user = await User.findOne({ email }).select('+password').populate('clinic').populate('branch');
     if (!user) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
@@ -215,6 +215,11 @@ exports.loginStaff = async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        branch: user.branch ? {
+          _id: user.branch._id || user.branch,
+          name: user.branch.name || 'Varanasi Branch',
+          address: user.branch.address || 'Varanasi, Uttar Pradesh'
+        } : null,
         clinic: user.clinic ? {
           id: user.clinic._id,
           name: user.clinic.name,

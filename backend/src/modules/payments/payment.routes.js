@@ -1,7 +1,10 @@
 const express = require('express');
 const {
   getPayments,
+  getPaymentById,
   getMyPayments,
+  getPaymentReports,
+  recordPayment,
   createPayment,
   updatePaymentStatus,
   payCash,
@@ -16,6 +19,12 @@ const { enforceTenant } = require('../../middleware/tenant.middleware');
 const router = express.Router();
 
 router.use(protect);
+
+router.route('/reports')
+  .get(authorize('billing.read'), enforceTenant, getPaymentReports);
+
+router.route('/record')
+  .post(authorize('billing.update'), enforceTenant, recordPayment);
 
 router.route('/my-payments')
   .get(getMyPayments);
@@ -37,6 +46,7 @@ router.route('/')
   .post(authorize('billing.update'), enforceTenant, createPayment);
 
 router.route('/:id')
+  .get(authorize('billing.read'), enforceTenant, getPaymentById)
   .put(authorize('billing.update'), enforceTenant, updatePaymentStatus);
 
 module.exports = router;

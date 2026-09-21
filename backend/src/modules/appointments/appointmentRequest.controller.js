@@ -28,8 +28,43 @@ const getSlotsForDate = async (therapistId, dateStr, includePast = false) => {
     date: { $gte: startOfDay, $lte: endOfDay }
   });
 
-  // Get repeating weekly schedule (unavailability)
-  const therapistObj = await User.findById(therapistId).select('weeklyUnavailability');
+  // Get repeating weekly schedule (unavailability), status and leaves
+  const therapistObj = await User.findById(therapistId).select('weeklyUnavailability therapistStatus status leaves weeklySchedule');
+  
+  // 1. If therapist account is inactive, return no available slots
+  if (therapistObj && (therapistObj.therapistStatus === 'Inactive' || therapistObj.status === 'Suspended')) {
+    return allTimeSlots.map(slot => ({
+      time: `${slot.startTime} - ${slot.endTime}`,
+      start: new Date(`${cleanDateStr}T${slot.startTime}:00.000Z`),
+      end: new Date(`${cleanDateStr}T${slot.endTime}:00.000Z`),
+      available: false,
+      reason: 'Therapist Inactive'
+    }));
+  }
+
+  // 2. Check if therapist is on approved leave on this date
+  const isDateOnLeave = therapistObj && (
+    (therapistObj.therapistStatus === 'On Leave') ||
+    (Array.isArray(therapistObj.leaves) && therapistObj.leaves.some(l => {
+      if (l.status !== 'Approved' && l.status !== 'On Leave') return false;
+      const lStart = new Date(l.startDate);
+      const lEnd = new Date(l.endDate);
+      lStart.setUTCHours(0, 0, 0, 0);
+      lEnd.setUTCHours(23, 59, 59, 999);
+      return startOfDay >= lStart && startOfDay <= lEnd;
+    }))
+  );
+
+  if (isDateOnLeave) {
+    return allTimeSlots.map(slot => ({
+      time: `${slot.startTime} - ${slot.endTime}`,
+      start: new Date(`${cleanDateStr}T${slot.startTime}:00.000Z`),
+      end: new Date(`${cleanDateStr}T${slot.endTime}:00.000Z`),
+      available: false,
+      reason: 'Therapist On Leave'
+    }));
+  }
+
   const weeklyUnavailability = therapistObj ? (therapistObj.weeklyUnavailability || []) : [];
   const dayOfWeek = startOfDay.getUTCDay(); // 0 = Sunday, 1 = Monday, etc.
 

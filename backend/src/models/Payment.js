@@ -17,7 +17,7 @@ const paymentSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Paid', 'Pending', 'Failed', 'Refunded'],
+    enum: ['Completed', 'Paid', 'Pending', 'Failed', 'Refunded'],
     default: 'Pending'
   },
   invoiceNumber: {
@@ -36,13 +36,20 @@ const paymentSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Appointment'
   },
+  therapist: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  service: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Service'
+  },
   paymentId: {
     type: String,
     default: ''
   },
   method: {
     type: String,
-    enum: ['Online', 'Cash', 'online', 'cash', 'card', 'upi'],
     default: 'Cash'
   },
   transactionId: {
@@ -53,6 +60,40 @@ const paymentSchema = new mongoose.Schema({
     type: String,
     default: 'Receptionist'
   },
+  // Financial breakdown & snapshots
+  subtotal: {
+    type: Number,
+    default: 0
+  },
+  taxAmount: {
+    type: Number,
+    default: 0
+  },
+  taxRate: {
+    type: String,
+    default: '5% GST'
+  },
+  serviceNameSnapshot: {
+    type: String,
+    default: ''
+  },
+  durationSnapshot: {
+    type: Number,
+    default: 60
+  },
+  therapistNameSnapshot: {
+    type: String,
+    default: ''
+  },
+  patientNameSnapshot: {
+    type: String,
+    default: ''
+  },
+  notes: {
+    type: String,
+    default: ''
+  },
+  // Refund metadata
   refundReason: {
     type: String,
     default: ''
@@ -61,8 +102,16 @@ const paymentSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  refundNotes: {
+    type: String,
+    default: ''
+  },
   refundedAt: {
     type: Date
+  },
+  refundedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
   },
   description: String,
   createdAt: {
@@ -71,7 +120,8 @@ const paymentSchema = new mongoose.Schema({
   }
 });
 
-// Unique invoice number per clinic tenant
-paymentSchema.index({ clinic: 1, invoiceNumber: 1 }, { unique: true });
+// Indexes for fast multi-tenant query & unique invoice per clinic
+paymentSchema.index({ clinic: 1, branch: 1, date: -1 });
+paymentSchema.index({ clinic: 1, invoiceNumber: 1 });
 
 module.exports = mongoose.model('Payment', paymentSchema);

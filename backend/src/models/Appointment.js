@@ -63,10 +63,13 @@ const appointmentSchema = new mongoose.Schema({
     type: Number,
     default: 0,
     get: function(v) {
+      if (v !== undefined && v !== null && v > 0) {
+        return v;
+      }
       if (this.therapist && typeof this.therapist === 'object' && this.therapist.appointmentFee !== undefined) {
         return this.therapist.appointmentFee;
       }
-      return v;
+      return v || 0;
     }
   },
   paymentStatus: {
